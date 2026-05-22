@@ -53,6 +53,15 @@ export const t = {
   readOnlyBanner:
     'Modo solo lectura. Inicia sesión como administrador para crear o modificar datos.',
 
+  pwa: {
+    installTitle: 'Instalar aplicación',
+    installDescription: 'Añádela a tu pantalla de inicio para acceder más rápido.',
+    installAction: 'Instalar',
+    installLater: 'Ahora no',
+    updateAvailable: 'Hay una nueva versión disponible.',
+    updateAction: 'Actualizar',
+  },
+
   dashboard: {
     title: 'Centro de torneos',
     subtitle: 'Puntos locales de Yu-Gi-Oh',

@@ -9,6 +9,7 @@ import Tournaments from './pages/Tournaments';
 import TournamentDetail from './pages/TournamentDetail';
 import Rankings from './pages/Rankings';
 import Login from './pages/Login';
+import InstallPwaPrompt from './components/InstallPwaPrompt';
 
 type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings' | 'player' | 'tournament' | 'login';
 
@@ -71,6 +72,7 @@ function AppContent() {
         )}
         {nav.page === 'rankings' && <Rankings onNavigate={navigate} />}
       </main>
+      <InstallPwaPrompt />
     </div>
   );
 }
