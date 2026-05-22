@@ -1,6 +1,7 @@
 import { Trophy, Users, Swords, BarChart2, Menu, X, LogIn, LogOut, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { t } from '../lib/i18n';
 
 type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings';
 
@@ -11,10 +12,10 @@ interface NavigationProps {
 }
 
 const navItems: { id: Page; label: string; Icon: typeof Trophy }[] = [
-  { id: 'dashboard', label: 'Dashboard', Icon: BarChart2 },
-  { id: 'players', label: 'Players', Icon: Users },
-  { id: 'tournaments', label: 'Tournaments', Icon: Swords },
-  { id: 'rankings', label: 'Rankings', Icon: Trophy },
+  { id: 'dashboard', label: t.nav.dashboard, Icon: BarChart2 },
+  { id: 'players', label: t.nav.players, Icon: Users },
+  { id: 'tournaments', label: t.nav.tournaments, Icon: Swords },
+  { id: 'rankings', label: t.nav.rankings, Icon: Trophy },
 ];
 
 export default function Navigation({ currentPage, onNavigate, onLogin }: NavigationProps) {
@@ -31,8 +32,8 @@ export default function Navigation({ currentPage, onNavigate, onLogin }: Navigat
                 <Swords className="w-5 h-5 text-gray-950" />
               </div>
               <div>
-                <span className="text-white font-bold text-lg tracking-tight leading-none block">Yu-Gi-Oh</span>
-                <span className="text-amber-400 text-xs font-medium tracking-wider uppercase">Tournament Tracker</span>
+                <span className="text-white font-bold text-lg tracking-tight leading-none block">{t.appName}</span>
+                <span className="text-amber-400 text-xs font-medium tracking-wider uppercase">{t.appSubtitle}</span>
               </div>
             </div>
 
@@ -55,13 +56,13 @@ export default function Navigation({ currentPage, onNavigate, onLogin }: Navigat
               {isAdmin ? (
                 <div className="flex items-center gap-2 ml-2 pl-2 border-l border-gray-800">
                   <span className="flex items-center gap-1 text-amber-400 text-xs font-medium">
-                    <Shield className="w-3.5 h-3.5" /> Admin
+                    <Shield className="w-3.5 h-3.5" /> {t.nav.admin}
                   </span>
                   <button
                     onClick={() => signOut()}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
                   >
-                    <LogOut className="w-4 h-4" /> Salir
+                    <LogOut className="w-4 h-4" /> {t.nav.signOut}
                   </button>
                 </div>
               ) : (
@@ -70,7 +71,7 @@ export default function Navigation({ currentPage, onNavigate, onLogin }: Navigat
                   className="flex items-center gap-2 ml-2 px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
-                  {user ? 'Sin permisos' : 'Admin'}
+                  {user ? t.nav.noPermissions : t.nav.admin}
                 </button>
               )}
             </div>
@@ -107,14 +108,14 @@ export default function Navigation({ currentPage, onNavigate, onLogin }: Navigat
                 onClick={() => { signOut(); setMobileOpen(false); }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800"
               >
-                <LogOut className="w-4 h-4" /> Cerrar sesión
+                <LogOut className="w-4 h-4" /> {t.nav.signOutMobile}
               </button>
             ) : (
               <button
                 onClick={() => { onLogin(); setMobileOpen(false); }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-amber-400 hover:bg-gray-800"
               >
-                <LogIn className="w-4 h-4" /> Acceso administrador
+                <LogIn className="w-4 h-4" /> {t.nav.adminAccess}
               </button>
             )}
           </div>

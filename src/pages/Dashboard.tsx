@@ -3,6 +3,7 @@ import { Trophy, Swords, Users, TrendingUp, Star, Award } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Player, Tournament } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
+import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
 
 interface DashboardProps {
   onNavigate: (page: string, id?: string) => void;
@@ -25,7 +26,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       if (playersRes.data) setTopPlayers(playersRes.data);
       if (tournamentsRes.data) setRecentTournaments(tournamentsRes.data);
 
-      const activeTournaments = tournamentsRes.data?.filter(t => t.status === 'active').length ?? 0;
+      const activeTournaments = tournamentsRes.data?.filter(tor => tor.status === 'active').length ?? 0;
       setStats({
         players: statsRes.count ?? 0,
         tournaments: tournamentsRes.data?.length ?? 0,
@@ -37,15 +38,9 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   }, []);
 
   const formatStatus = (s: string) => {
-    if (s === 'pending') return { label: 'Pending', cls: 'bg-gray-700 text-gray-300' };
-    if (s === 'active') return { label: 'Active', cls: 'bg-green-500/20 text-green-400 border border-green-500/30' };
-    return { label: 'Completed', cls: 'bg-amber-500/20 text-amber-400 border border-amber-500/30' };
-  };
-
-  const formatLabel = (f: string) => {
-    if (f === '1v1') return '1v1';
-    if (f === 'best-of-3') return 'Best of 3';
-    return '2v2';
+    if (s === 'pending') return { label: tournamentStatusLabel('pending'), cls: 'bg-gray-700 text-gray-300' };
+    if (s === 'active') return { label: tournamentStatusLabel('active'), cls: 'bg-green-500/20 text-green-400 border border-green-500/30' };
+    return { label: tournamentStatusLabel('completed'), cls: 'bg-amber-500/20 text-amber-400 border border-amber-500/30' };
   };
 
   if (loading) return (
@@ -58,7 +53,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Hero */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-900 to-gray-800 border border-amber-500/20 p-8">
         <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/5 rounded-full -translate-y-1/2 translate-x-1/2" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-amber-500/5 rounded-full translate-y-1/2 -translate-x-1/2" />
@@ -68,22 +62,24 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               <Swords className="w-6 h-6 text-gray-950" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">Tournament Hub</h1>
-              <p className="text-gray-400 text-sm">Local Yu-Gi-Oh points tracker</p>
+              <h1 className="text-2xl font-bold text-white">{t.dashboard.title}</h1>
+              <p className="text-gray-400 text-sm">{t.dashboard.subtitle}</p>
             </div>
           </div>
           <p className="text-gray-300 max-w-lg">
-            Track duelist rankings, manage tournaments, and record match results. Win a duel to earn <span className="text-amber-400 font-semibold">3 points</span>, ties earn <span className="text-amber-400 font-semibold">1 point</span>.
+            {t.dashboard.description}{' '}
+            <span className="text-amber-400 font-semibold">{t.dashboard.pointsWin}</span>;
+            {' '}{t.dashboard.descriptionTie}{' '}
+            <span className="text-amber-400 font-semibold">{t.dashboard.pointsTie}</span>.
           </p>
         </div>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Total Duelists', value: stats.players, Icon: Users, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-          { label: 'Tournaments', value: stats.tournaments, Icon: Trophy, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
-          { label: 'Active Tournaments', value: stats.activeTournaments, Icon: TrendingUp, color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/20' },
+          { label: t.dashboard.statTotalDuelists, value: stats.players, Icon: Users, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+          { label: t.dashboard.statTournaments, value: stats.tournaments, Icon: Trophy, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
+          { label: t.dashboard.statActiveTournaments, value: stats.activeTournaments, Icon: TrendingUp, color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/20' },
         ].map(({ label, value, Icon, color, bg }) => (
           <div key={label} className={`rounded-xl border p-5 ${bg} bg-gray-900`}>
             <div className="flex items-center justify-between mb-3">
@@ -96,23 +92,22 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Players */}
         <div className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-amber-400" />
-              <h2 className="text-white font-semibold">Top Duelists</h2>
+              <h2 className="text-white font-semibold">{t.dashboard.topDuelists}</h2>
             </div>
             <button
               onClick={() => onNavigate('rankings')}
               className="text-amber-400 text-sm hover:text-amber-300 transition-colors"
             >
-              View all
+              {t.common.viewAll}
             </button>
           </div>
           <div className="divide-y divide-gray-800">
             {topPlayers.length === 0 ? (
-              <div className="px-6 py-8 text-center text-gray-500">No players yet</div>
+              <div className="px-6 py-8 text-center text-gray-500">{t.dashboard.noPlayers}</div>
             ) : topPlayers.map((player, i) => (
               <button
                 key={player.id}
@@ -133,43 +128,42 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 <div className="flex items-center gap-1">
                   <Star className="w-3.5 h-3.5 text-amber-400" />
                   <span className="text-amber-400 font-bold">{player.total_points}</span>
-                  <span className="text-gray-500 text-xs">pts</span>
+                  <span className="text-gray-500 text-xs">{t.common.pts}</span>
                 </div>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Recent Tournaments */}
         <div className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
             <div className="flex items-center gap-2">
               <Swords className="w-5 h-5 text-amber-400" />
-              <h2 className="text-white font-semibold">Recent Tournaments</h2>
+              <h2 className="text-white font-semibold">{t.dashboard.recentTournaments}</h2>
             </div>
             <button
               onClick={() => onNavigate('tournaments')}
               className="text-amber-400 text-sm hover:text-amber-300 transition-colors"
             >
-              View all
+              {t.common.viewAll}
             </button>
           </div>
           <div className="divide-y divide-gray-800">
             {recentTournaments.length === 0 ? (
-              <div className="px-6 py-8 text-center text-gray-500">No tournaments yet</div>
-            ) : recentTournaments.map(t => {
-              const s = formatStatus(t.status);
+              <div className="px-6 py-8 text-center text-gray-500">{t.dashboard.noTournaments}</div>
+            ) : recentTournaments.map(tor => {
+              const s = formatStatus(tor.status);
               return (
                 <button
-                  key={t.id}
-                  onClick={() => onNavigate('tournament', t.id)}
+                  key={tor.id}
+                  onClick={() => onNavigate('tournament', tor.id)}
                   className="w-full flex items-center gap-4 px-6 py-4 hover:bg-gray-800/50 transition-colors text-left group"
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="text-white font-medium group-hover:text-amber-400 transition-colors truncate">{t.name}</p>
+                    <p className="text-white font-medium group-hover:text-amber-400 transition-colors truncate">{tor.name}</p>
                     <p className="text-gray-500 text-xs mt-0.5">
-                      {formatEventDate(t.event_date)} · {formatLabel(t.format)}
-                      {t.current_round > 0 && ` · Round ${t.current_round}`}
+                      {formatEventDate(tor.event_date)} · {tournamentFormatLabel(tor.format)}
+                      {tor.current_round > 0 && ` · ${t.common.round} ${tor.current_round}`}
                     </p>
                   </div>
                   <span className={`text-xs px-2.5 py-1 rounded-full font-medium flex-shrink-0 ${s.cls}`}>{s.label}</span>

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, TournamentFormat } from '../lib/database.types';
 import { formatEventDate, todayDateInputValue } from '../lib/dates';
+import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
 
 interface TournamentsProps {
   onNavigate: (page: string, id?: string) => void;
@@ -45,15 +46,9 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   }
 
   const statusConfig = {
-    pending: { label: 'Pending', Icon: Clock, cls: 'bg-gray-700 text-gray-300', dot: 'bg-gray-400' },
-    active: { label: 'Active', Icon: Play, cls: 'bg-green-500/15 text-green-400 border border-green-500/30', dot: 'bg-green-400' },
-    completed: { label: 'Completed', Icon: Trophy, cls: 'bg-amber-500/15 text-amber-400 border border-amber-500/30', dot: 'bg-amber-400' },
-  };
-
-  const formatLabels: Record<TournamentFormat, string> = {
-    '1v1': '1v1 Single Duel',
-    'best-of-3': 'Best of 3',
-    '2v2': '2v2 Team',
+    pending: { label: tournamentStatusLabel('pending'), Icon: Clock, cls: 'bg-gray-700 text-gray-300', dot: 'bg-gray-400' },
+    active: { label: tournamentStatusLabel('active'), Icon: Play, cls: 'bg-green-500/15 text-green-400 border border-green-500/30', dot: 'bg-green-400' },
+    completed: { label: tournamentStatusLabel('completed'), Icon: Trophy, cls: 'bg-amber-500/15 text-amber-400 border border-amber-500/30', dot: 'bg-amber-400' },
   };
 
   const filtered = tournaments.filter(t => filter === 'all' || t.status === filter);
@@ -72,8 +67,8 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
             <Swords className="w-5 h-5 text-gray-950" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Tournaments</h1>
-            <p className="text-gray-400 text-sm">{tournaments.length} total</p>
+            <h1 className="text-xl font-bold text-white">{t.tournaments.title}</h1>
+            <p className="text-gray-400 text-sm">{t.tournaments.total(tournaments.length)}</p>
           </div>
         </div>
         {canEdit && (
@@ -81,7 +76,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
             onClick={() => setShowForm(true)}
             className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
           >
-            <Plus className="w-4 h-4" /> New Tournament
+            <Plus className="w-4 h-4" /> {t.tournaments.newTournament}
           </button>
         )}
       </div>
@@ -92,11 +87,11 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 capitalize ${
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
               filter === f ? 'bg-amber-500 text-gray-950 shadow-md shadow-amber-500/20' : 'text-gray-400 hover:text-white'
             }`}
           >
-            {f}
+            {t.tournamentFilter[f]}
           </button>
         ))}
       </div>
@@ -104,21 +99,21 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
       {/* Create form */}
       {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
-          <h3 className="text-white font-semibold">New Tournament</h3>
+          <h3 className="text-white font-semibold">{t.tournaments.newTournamentForm}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1.5">Name *</label>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.nameRequired}</label>
               <input
                 type="text"
                 value={form.name}
                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                placeholder="Spring Championship 2025"
+                placeholder={t.tournaments.namePlaceholder}
                 className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors placeholder-gray-600 text-sm"
                 onKeyDown={e => e.key === 'Enter' && handleCreate()}
               />
             </div>
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1.5">Date *</label>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.dateRequired}</label>
               <input
                 type="date"
                 required
@@ -128,15 +123,15 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
               />
             </div>
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1.5">Format</label>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.format}</label>
               <select
                 value={form.format}
                 onChange={e => setForm(f => ({ ...f, format: e.target.value as TournamentFormat }))}
                 className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors text-sm"
               >
-                <option value="1v1">1v1 - Single Duel</option>
-                <option value="best-of-3">Best of 3</option>
-                <option value="2v2">2v2 Team</option>
+                <option value="1v1">{t.tournamentFormat['1v1']}</option>
+                <option value="best-of-3">{t.tournamentFormat['best-of-3']}</option>
+                <option value="2v2">{t.tournamentFormat['2v2']}</option>
               </select>
             </div>
           </div>
@@ -145,14 +140,14 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
               onClick={() => { setShowForm(false); setForm({ name: '', format: '1v1', event_date: todayDateInputValue() }); }}
               className="flex items-center gap-2 text-gray-400 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm"
             >
-              <X className="w-4 h-4" /> Cancel
+              <X className="w-4 h-4" /> {t.common.cancel}
             </button>
             <button
               onClick={handleCreate}
               disabled={saving || !form.name.trim()}
               className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors text-sm"
             >
-              <Check className="w-4 h-4" /> {saving ? 'Creating...' : 'Create'}
+              <Check className="w-4 h-4" /> {saving ? t.common.creating : t.common.create}
             </button>
           </div>
         </div>
@@ -162,16 +157,16 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
       {filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
           <Swords className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>{filter === 'all' ? 'No tournaments yet.' : `No ${filter} tournaments.`}</p>
+          <p>{filter === 'all' ? t.tournaments.emptyAll : t.tournaments.emptyFilter(t.tournamentFilter[filter])}</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(t => {
-            const cfg = statusConfig[t.status];
+          {filtered.map(tor => {
+            const cfg = statusConfig[tor.status];
             return (
               <button
-                key={t.id}
-                onClick={() => onNavigate('tournament', t.id)}
+                key={tor.id}
+                onClick={() => onNavigate('tournament', tor.id)}
                 className="w-full bg-gray-900 border border-gray-800 hover:border-amber-500/40 rounded-xl p-5 text-left transition-all duration-200 group"
               >
                 <div className="flex items-center gap-4">
@@ -180,16 +175,16 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-1">
-                      <h3 className="text-white font-semibold group-hover:text-amber-400 transition-colors truncate">{t.name}</h3>
+                      <h3 className="text-white font-semibold group-hover:text-amber-400 transition-colors truncate">{tor.name}</h3>
                       <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium flex-shrink-0 ${cfg.cls}`}>
                         <span className={`inline-block w-1.5 h-1.5 rounded-full ${cfg.dot} mr-1.5`} />
                         {cfg.label}
                       </span>
                     </div>
                     <div className="flex items-center gap-4 text-gray-400 text-xs">
-                      <span>{formatLabels[t.format]}</span>
-                      {t.current_round > 0 && <span>Round {t.current_round}</span>}
-                      <span>{formatEventDate(t.event_date)}</span>
+                      <span>{tournamentFormatLabel(tor.format)}</span>
+                      {tor.current_round > 0 && <span>{t.common.round} {tor.current_round}</span>}
+                      <span>{formatEventDate(tor.event_date)}</span>
                     </div>
                   </div>
                   <ChevronRight className="w-5 h-5 text-gray-600 group-hover:text-amber-400 transition-colors flex-shrink-0" />

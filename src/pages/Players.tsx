@@ -3,6 +3,7 @@ import { Users, Plus, Search, Star, CreditCard as Edit2, Trash2, X, Check } from
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player } from '../lib/database.types';
+import { t } from '../lib/i18n';
 
 interface PlayersProps {
   onNavigate: (page: string, id?: string) => void;
@@ -60,8 +61,8 @@ export default function Players({ onNavigate }: PlayersProps) {
             <Users className="w-5 h-5 text-gray-950" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Duelists</h1>
-            <p className="text-gray-400 text-sm">{players.length} registered</p>
+            <h1 className="text-xl font-bold text-white">{t.players.title}</h1>
+            <p className="text-gray-400 text-sm">{t.players.registered(players.length)}</p>
           </div>
         </div>
         {canEdit && (
@@ -70,7 +71,7 @@ export default function Players({ onNavigate }: PlayersProps) {
             className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
           >
             <Plus className="w-4 h-4" />
-            Add Duelist
+            {t.players.addDuelist}
           </button>
         )}
       </div>
@@ -80,7 +81,7 @@ export default function Players({ onNavigate }: PlayersProps) {
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <input
           type="text"
-          placeholder="Search duelists..."
+          placeholder={t.players.searchPlaceholder}
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="w-full bg-gray-900 border border-gray-700 text-white rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:border-amber-500 transition-colors placeholder-gray-500"
@@ -90,21 +91,21 @@ export default function Players({ onNavigate }: PlayersProps) {
       {/* Add form */}
       {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
-          <h3 className="text-white font-semibold">New Duelist</h3>
+          <h3 className="text-white font-semibold">{t.players.newDuelist}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1.5">Name *</label>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.nameRequired}</label>
               <input
                 type="text"
                 value={form.name}
                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                placeholder="Yugi Muto"
+                placeholder={t.players.namePlaceholder}
                 className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors placeholder-gray-600 text-sm"
                 onKeyDown={e => e.key === 'Enter' && handleCreate()}
               />
             </div>
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1.5">Photo URL</label>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.players.photoUrl}</label>
               <input
                 type="text"
                 value={form.photo_url}
@@ -119,14 +120,14 @@ export default function Players({ onNavigate }: PlayersProps) {
               onClick={() => { setShowForm(false); setForm({ name: '', photo_url: '' }); }}
               className="flex items-center gap-2 text-gray-400 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm"
             >
-              <X className="w-4 h-4" /> Cancel
+              <X className="w-4 h-4" /> {t.common.cancel}
             </button>
             <button
               onClick={handleCreate}
               disabled={saving || !form.name.trim()}
               className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors text-sm"
             >
-              <Check className="w-4 h-4" /> {saving ? 'Saving...' : 'Create'}
+              <Check className="w-4 h-4" /> {saving ? t.common.saving : t.common.create}
             </button>
           </div>
         </div>
@@ -136,7 +137,7 @@ export default function Players({ onNavigate }: PlayersProps) {
       {filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
           <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>{search ? 'No duelists match your search' : 'No duelists yet. Add one to get started!'}</p>
+          <p>{search ? t.players.noSearchResults : t.players.empty}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -159,7 +160,7 @@ export default function Players({ onNavigate }: PlayersProps) {
                   </div>
                   <div className="min-w-0">
                     <p className="text-white font-semibold truncate group-hover:text-amber-400 transition-colors">{player.name}</p>
-                    <p className="text-gray-500 text-xs">Since {new Date(player.created_at).toLocaleDateString()}</p>
+                    <p className="text-gray-500 text-xs">{t.players.since(new Date(player.created_at).toLocaleDateString('es'))}</p>
                   </div>
                 </button>
                 {canEdit && (
@@ -194,13 +195,13 @@ export default function Players({ onNavigate }: PlayersProps) {
                 <div className="flex items-center gap-1">
                   <Star className="w-4 h-4 text-amber-400" />
                   <span className="text-amber-400 font-bold text-lg">{player.total_points}</span>
-                  <span className="text-gray-500 text-xs">pts</span>
+                  <span className="text-gray-500 text-xs">{t.common.pts}</span>
                 </div>
                 <button
                   onClick={() => onNavigate('player', player.id)}
                   className="text-xs text-gray-400 hover:text-amber-400 transition-colors"
                 >
-                  View profile →
+                  {t.players.viewProfile}
                 </button>
               </div>
             </div>

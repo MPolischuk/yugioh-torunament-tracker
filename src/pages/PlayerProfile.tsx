@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player, Deck, CardEntry, TournamentParticipant, Tournament, PointTransaction } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
+import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
 
 interface PlayerProfileProps {
   playerId: string;
@@ -110,7 +111,11 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
     const pts = parseInt(manualPoints);
     if (isNaN(pts) || pts === 0) return;
     setSavingPoints(true);
-    await supabase.from('point_transactions').insert({ player_id: player.id, points: pts, reason: manualReason || (pts > 0 ? 'Manual bonus' : 'Manual deduction') });
+    await supabase.from('point_transactions').insert({
+      player_id: player.id,
+      points: pts,
+      reason: manualReason || (pts > 0 ? t.players.manualBonus : t.players.manualDeduction),
+    });
     await supabase.from('players').update({ total_points: Math.max(0, player.total_points + pts) }).eq('id', player.id);
     setManualPoints('');
     setManualReason('');
@@ -125,7 +130,7 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
   );
 
   if (!player) return (
-    <div className="text-center py-16 text-gray-500">Player not found</div>
+    <div className="text-center py-16 text-gray-500">{t.players.notFound}</div>
   );
 
   const cardsByType = (deck: Deck) => {
@@ -140,7 +145,7 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <button onClick={onBack} className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm">
-        <ArrowLeft className="w-4 h-4" /> Back to Duelists
+        <ArrowLeft className="w-4 h-4" /> {t.players.back}
       </button>
 
       {/* Profile card */}
@@ -198,11 +203,11 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                 type="text"
                 value={editPhoto}
                 onChange={e => setEditPhoto(e.target.value)}
-                placeholder="Photo URL..."
+                placeholder={t.players.photoUrlPlaceholder}
                 className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-500"
                 autoFocus
               />
-              <button onClick={savePhoto} className="text-amber-400 hover:text-amber-300 text-sm font-medium">Save</button>
+              <button onClick={savePhoto} className="text-amber-400 hover:text-amber-300 text-sm font-medium">{t.common.save}</button>
               <button onClick={() => setEditingPhoto(false)} className="text-gray-400 hover:text-white"><X className="w-4 h-4" /></button>
             </div>
           )}
@@ -210,22 +215,22 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
           <div className="flex items-center gap-2">
             <Star className="w-5 h-5 text-amber-400" />
             <span className="text-amber-400 font-bold text-2xl">{player.total_points}</span>
-            <span className="text-gray-500">total points</span>
+            <span className="text-gray-500">{t.players.totalPoints}</span>
           </div>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
-        {(['decks', 'history', 'points'] as const).map(t => (
+        {(['decks', 'history', 'points'] as const).map(tabKey => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all duration-200 capitalize ${
-              tab === t ? 'bg-amber-500 text-gray-950 shadow-md shadow-amber-500/20' : 'text-gray-400 hover:text-white'
+            key={tabKey}
+            onClick={() => setTab(tabKey)}
+            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              tab === tabKey ? 'bg-amber-500 text-gray-950 shadow-md shadow-amber-500/20' : 'text-gray-400 hover:text-white'
             }`}
           >
-            {t === 'decks' ? 'Decks' : t === 'history' ? 'Tournament History' : 'Points Log'}
+            {tabKey === 'decks' ? t.players.decks : tabKey === 'history' ? t.players.tournamentHistory : t.players.pointsLog}
           </button>
         ))}
       </div>
@@ -234,39 +239,39 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
       {tab === 'decks' && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
-            <p className="text-gray-400 text-sm">{decks.length} deck{decks.length !== 1 ? 's' : ''}</p>
+            <p className="text-gray-400 text-sm">{t.players.deckCount(decks.length)}</p>
             {canEdit && (
               <button
                 onClick={() => setShowDeckForm(true)}
                 className="flex items-center gap-2 text-amber-400 hover:text-amber-300 text-sm font-medium transition-colors"
               >
-                <Plus className="w-4 h-4" /> Add Deck
+                <Plus className="w-4 h-4" /> {t.players.addDeck}
               </button>
             )}
           </div>
 
           {canEdit && showDeckForm && (
             <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-4 space-y-3">
-              <h3 className="text-white font-semibold text-sm">New Deck</h3>
+              <h3 className="text-white font-semibold text-sm">{t.players.newDeck}</h3>
               <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
-                  placeholder="Deck name *"
+                  placeholder={t.players.deckNamePlaceholder}
                   value={deckForm.name}
                   onChange={e => setDeckForm(f => ({ ...f, name: e.target.value }))}
                   className="bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
                 />
                 <input
                   type="text"
-                  placeholder="Archetype (e.g., Blue-Eyes)"
+                  placeholder={t.players.archetypePlaceholder}
                   value={deckForm.archetype}
                   onChange={e => setDeckForm(f => ({ ...f, archetype: e.target.value }))}
                   className="bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
                 />
               </div>
               <div className="flex gap-2 justify-end">
-                <button onClick={() => setShowDeckForm(false)} className="text-gray-400 hover:text-white text-sm px-3 py-1.5 rounded-lg hover:bg-gray-800 transition-colors">Cancel</button>
-                <button onClick={createDeck} className="bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold text-sm px-4 py-1.5 rounded-lg transition-colors">Create</button>
+                <button onClick={() => setShowDeckForm(false)} className="text-gray-400 hover:text-white text-sm px-3 py-1.5 rounded-lg hover:bg-gray-800 transition-colors">{t.common.cancel}</button>
+                <button onClick={createDeck} className="bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold text-sm px-4 py-1.5 rounded-lg transition-colors">{t.common.create}</button>
               </div>
             </div>
           )}
@@ -274,7 +279,7 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
           {decks.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p>No decks yet</p>
+              <p>{t.players.noDecks}</p>
             </div>
           ) : decks.map(deck => {
             const cards = cardsByType(deck);
@@ -292,9 +297,9 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                     {deck.archetype && <p className="text-gray-500 text-xs">{deck.archetype}</p>}
                   </div>
                   <div className="flex items-center gap-3 text-xs text-gray-400">
-                    <span>Main: <span className="text-white">{mainCount}</span></span>
-                    <span>Extra: <span className="text-white">{extraCount}</span></span>
-                    <span>Side: <span className="text-white">{sideCount}</span></span>
+                    <span>{t.players.main}: <span className="text-white">{mainCount}</span></span>
+                    <span>{t.players.extra}: <span className="text-white">{extraCount}</span></span>
+                    <span>{t.players.side}: <span className="text-white">{sideCount}</span></span>
                   </div>
                   <div className="flex items-center gap-1">
                     {canEdit && (
@@ -327,7 +332,7 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                     <div className="flex gap-2 flex-wrap">
                       <input
                         type="text"
-                        placeholder="Card name"
+                        placeholder={t.players.cardNamePlaceholder}
                         value={cardForm.name}
                         onChange={e => setCardForm(f => ({ ...f, name: e.target.value }))}
                         className="flex-1 min-w-[140px] bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
@@ -346,9 +351,9 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                         onChange={e => setCardForm(f => ({ ...f, type: e.target.value as CardType }))}
                         className="bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
                       >
-                        <option value="main">Main</option>
-                        <option value="extra">Extra</option>
-                        <option value="side">Side</option>
+                        <option value="main">{t.players.main}</option>
+                        <option value="extra">{t.players.extra}</option>
+                        <option value="side">{t.players.side}</option>
                       </select>
                       <button onClick={() => addCard(deck.id)} className="bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold text-sm px-3 py-2 rounded-lg transition-colors">
                         <Check className="w-4 h-4" />
@@ -367,8 +372,8 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                       if (typeCards.length === 0) return null;
                       return (
                         <div key={type} className="px-4 py-3 border-b border-gray-800 last:border-b-0">
-                          <p className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-2 capitalize">
-                            {type} Deck ({typeCards.reduce((s, c) => s + c.quantity, 0)})
+                          <p className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-2">
+                            {t.players.deckSection(type === 'main' ? t.players.main : type === 'extra' ? t.players.extra : t.players.side, typeCards.reduce((s, c) => s + c.quantity, 0))}
                           </p>
                           <div className="space-y-1">
                             {typeCards.map(card => (
@@ -403,25 +408,27 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
       {tab === 'history' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           {history.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">No tournament history yet</div>
+            <div className="text-center py-12 text-gray-500">{t.players.noHistory}</div>
           ) : (
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-800">
-                  <th className="text-left text-gray-400 text-xs font-medium px-6 py-3">Tournament</th>
-                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">Points</th>
-                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">W</th>
-                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">L</th>
-                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">T</th>
+                  <th className="text-left text-gray-400 text-xs font-medium px-6 py-3">{t.common.tournaments}</th>
+                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">{t.common.points}</th>
+                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">{t.common.winShort}</th>
+                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">{t.common.lossShort}</th>
+                  <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">{t.common.tieShort}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
                 {history.map(h => (
                   <tr key={h.id}>
                     <td className="px-6 py-4">
-                      <p className="text-white font-medium">{h.tournament?.name ?? 'Unknown'}</p>
-                      <p className="text-gray-500 text-xs capitalize">
-                        {h.tournament?.event_date && formatEventDate(h.tournament.event_date)} · {h.tournament?.format} · {h.tournament?.status}
+                      <p className="text-white font-medium">{h.tournament?.name ?? t.common.unknown}</p>
+                      <p className="text-gray-500 text-xs">
+                        {h.tournament?.event_date && formatEventDate(h.tournament.event_date)}
+                        {h.tournament?.format && ` · ${tournamentFormatLabel(h.tournament.format)}`}
+                        {h.tournament?.status && ` · ${tournamentStatusLabel(h.tournament.status)}`}
                       </p>
                     </td>
                     <td className="px-4 py-4 text-right">
@@ -443,18 +450,18 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
         <div className="space-y-4">
           {canEdit && (
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
-              <h3 className="text-white font-semibold text-sm">Manual Point Adjustment</h3>
+              <h3 className="text-white font-semibold text-sm">{t.players.manualPoints}</h3>
               <div className="flex gap-3 flex-wrap">
                 <input
                   type="number"
-                  placeholder="Points (e.g. 3 or -3)"
+                  placeholder={t.players.pointsPlaceholder}
                   value={manualPoints}
                   onChange={e => setManualPoints(e.target.value)}
                   className="w-48 bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
                 />
                 <input
                   type="text"
-                  placeholder="Reason (optional)"
+                  placeholder={t.players.reasonPlaceholder}
                   value={manualReason}
                   onChange={e => setManualReason(e.target.value)}
                   className="flex-1 min-w-[160px] bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
@@ -464,22 +471,22 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                   disabled={savingPoints || !manualPoints}
                   className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
                 >
-                  Apply
-                </button>
+                {t.common.apply}
+              </button>
               </div>
             </div>
           )}
 
           <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
             {transactions.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">No point transactions yet</div>
+              <div className="text-center py-12 text-gray-500">{t.players.noTransactions}</div>
             ) : (
               <div className="divide-y divide-gray-800">
                 {transactions.map(tx => (
                   <div key={tx.id} className="flex items-center justify-between px-6 py-4">
                     <div>
                       <p className="text-white text-sm font-medium">{tx.reason}</p>
-                      <p className="text-gray-500 text-xs">{new Date(tx.created_at).toLocaleString()}</p>
+                      <p className="text-gray-500 text-xs">{new Date(tx.created_at).toLocaleString('es')}</p>
                     </div>
                     <span className={`font-bold text-lg ${tx.points > 0 ? 'text-green-400' : 'text-red-400'}`}>
                       {tx.points > 0 ? '+' : ''}{tx.points}

@@ -3,6 +3,7 @@ import { Trophy, Star, Users, ChevronUp, ChevronDown, Filter } from 'lucide-reac
 import { supabase } from '../lib/supabase';
 import type { Player, Tournament, TournamentParticipant } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
+import { t } from '../lib/i18n';
 
 interface RankingsProps {
   onNavigate: (page: string, id?: string) => void;
@@ -104,8 +105,8 @@ export default function Rankings({ onNavigate }: RankingsProps) {
             <Trophy className="w-5 h-5 text-gray-950" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Duelist Rankings</h1>
-            <p className="text-gray-400 text-sm">{sorted.length} duelists</p>
+            <h1 className="text-xl font-bold text-white">{t.rankings.title}</h1>
+            <p className="text-gray-400 text-sm">{t.rankings.count(sorted.length)}</p>
           </div>
         </div>
 
@@ -116,7 +117,7 @@ export default function Rankings({ onNavigate }: RankingsProps) {
             onChange={e => setSelectedTournament(e.target.value)}
             className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500 transition-colors"
           >
-            <option value="all">All Tournaments</option>
+            <option value="all">{t.common.allTournaments}</option>
             {tournaments.map(t => (
               <option key={t.id} value={t.id}>{t.name} ({formatEventDate(t.event_date)})</option>
             ))}
@@ -126,31 +127,29 @@ export default function Rankings({ onNavigate }: RankingsProps) {
 
       {/* Top 3 podium */}
       {sorted.length >= 3 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-3 items-end">
           {[sorted[1], sorted[0], sorted[2]].map((player, podiumIdx) => {
             const rank = podiumIdx === 0 ? 2 : podiumIdx === 1 ? 1 : 3;
-            const heights = ['h-28', 'h-36', 'h-24'];
+            const podiumOffset = ['mt-8', 'mt-0', 'mt-12'][podiumIdx];
             return (
               <button
                 key={player.id}
                 onClick={() => onNavigate('player', player.id)}
-                className={`flex flex-col items-center justify-end ${heights[podiumIdx]} rounded-xl bg-gray-900 border border-gray-800 hover:border-amber-500/40 transition-all duration-200 p-4 group`}
+                className={`flex flex-col items-center gap-2 w-full rounded-xl bg-gray-900 border border-gray-800 hover:border-amber-500/40 transition-all duration-200 p-4 group overflow-hidden ${podiumOffset}`}
               >
-                <div className="flex flex-col items-center gap-2">
-                  <div className="w-12 h-12 rounded-full bg-gray-700 overflow-hidden flex items-center justify-center border-2 border-gray-600 group-hover:border-amber-500/50 transition-colors">
-                    {player.photo_url ? (
-                      <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <Users className="w-6 h-6 text-gray-400" />
-                    )}
-                  </div>
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${medalColors[rank - 1]}`}>
-                    {rank}
-                  </div>
-                  <div className="text-center">
-                    <p className="text-white text-xs font-semibold truncate max-w-[80px]">{player.name}</p>
-                    <p className="text-amber-400 text-sm font-bold">{player.total_points}pts</p>
-                  </div>
+                <div className="w-12 h-12 rounded-full bg-gray-700 overflow-hidden flex items-center justify-center flex-shrink-0 border-2 border-gray-600 group-hover:border-amber-500/50 transition-colors">
+                  {player.photo_url ? (
+                    <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <Users className="w-6 h-6 text-gray-400" />
+                  )}
+                </div>
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${medalColors[rank - 1]}`}>
+                  {rank}
+                </div>
+                <div className="text-center min-w-0 w-full">
+                  <p className="text-white text-xs font-semibold truncate">{player.name}</p>
+                  <p className="text-amber-400 text-sm font-bold">{player.total_points} {t.common.pts}</p>
                 </div>
               </button>
             );
@@ -164,29 +163,29 @@ export default function Rankings({ onNavigate }: RankingsProps) {
           <thead>
             <tr className="border-b border-gray-800">
               <th className="text-left text-gray-400 text-xs font-medium px-6 py-3 w-12">#</th>
-              <th className="text-left text-gray-400 text-xs font-medium px-4 py-3">Duelist</th>
+              <th className="text-left text-gray-400 text-xs font-medium px-4 py-3">{t.common.duelist}</th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">
                 <button onClick={() => toggleSort('total_points')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
-                  Points <SortIcon k="total_points" />
+                  {t.common.points} <SortIcon k="total_points" />
                 </button>
               </th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">
                 <button onClick={() => toggleSort('wins')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
-                  Wins <SortIcon k="wins" />
+                  {t.common.wins} <SortIcon k="wins" />
                 </button>
               </th>
-              <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">Losses</th>
-              <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">Ties</th>
+              <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">{t.common.losses}</th>
+              <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">{t.common.ties}</th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">
                 <button onClick={() => toggleSort('tournamentsPlayed')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
-                  Tournaments <SortIcon k="tournamentsPlayed" />
+                  {t.common.tournaments} <SortIcon k="tournamentsPlayed" />
                 </button>
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
             {sorted.length === 0 ? (
-              <tr><td colSpan={7} className="text-center text-gray-500 py-12">No duelists found</td></tr>
+              <tr><td colSpan={7} className="text-center text-gray-500 py-12">{t.rankings.noDuelists}</td></tr>
             ) : sorted.map((player, i) => (
               <tr
                 key={player.id}
