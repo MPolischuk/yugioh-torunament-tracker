@@ -90,6 +90,7 @@ export interface Tournament {
     format: '1v1' | 'best-of-3' | '2v2';
     status: 'pending' | 'active' | 'completed';
     current_round: number;
+    event_date: string;
     created_at: string;
   }
   

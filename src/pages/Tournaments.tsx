@@ -3,6 +3,7 @@ import { Swords, Plus, X, Check, Clock, Play, Trophy, ChevronRight } from 'lucid
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, TournamentFormat } from '../lib/database.types';
+import { formatEventDate, todayDateInputValue } from '../lib/dates';
 
 interface TournamentsProps {
   onNavigate: (page: string, id?: string) => void;
@@ -13,14 +14,18 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', format: '1v1' as TournamentFormat });
+  const [form, setForm] = useState({
+    name: '',
+    format: '1v1' as TournamentFormat,
+    event_date: todayDateInputValue(),
+  });
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<'all' | 'pending' | 'active' | 'completed'>('all');
 
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const { data } = await supabase.from('tournaments').select('*').order('created_at', { ascending: false });
+    const { data } = await supabase.from('tournaments').select('*').order('event_date', { ascending: false });
     setTournaments(data ?? []);
     setLoading(false);
   }
@@ -28,8 +33,12 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   async function handleCreate() {
     if (!form.name.trim()) return;
     setSaving(true);
-    await supabase.from('tournaments').insert({ name: form.name.trim(), format: form.format });
-    setForm({ name: '', format: '1v1' });
+    await supabase.from('tournaments').insert({
+      name: form.name.trim(),
+      format: form.format,
+      event_date: form.event_date,
+    });
+    setForm({ name: '', format: '1v1', event_date: todayDateInputValue() });
     setShowForm(false);
     setSaving(false);
     load();
@@ -96,7 +105,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
       {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
           <h3 className="text-white font-semibold">New Tournament</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="text-gray-400 text-xs font-medium block mb-1.5">Name *</label>
               <input
@@ -106,6 +115,16 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
                 placeholder="Spring Championship 2025"
                 className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors placeholder-gray-600 text-sm"
                 onKeyDown={e => e.key === 'Enter' && handleCreate()}
+              />
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">Date *</label>
+              <input
+                type="date"
+                required
+                value={form.event_date}
+                onChange={e => setForm(f => ({ ...f, event_date: e.target.value }))}
+                className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors text-sm [color-scheme:dark]"
               />
             </div>
             <div>
@@ -123,7 +142,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
           </div>
           <div className="flex gap-3 justify-end">
             <button
-              onClick={() => { setShowForm(false); setForm({ name: '', format: '1v1' }); }}
+              onClick={() => { setShowForm(false); setForm({ name: '', format: '1v1', event_date: todayDateInputValue() }); }}
               className="flex items-center gap-2 text-gray-400 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm"
             >
               <X className="w-4 h-4" /> Cancel
@@ -170,7 +189,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
                     <div className="flex items-center gap-4 text-gray-400 text-xs">
                       <span>{formatLabels[t.format]}</span>
                       {t.current_round > 0 && <span>Round {t.current_round}</span>}
-                      <span>{new Date(t.created_at).toLocaleDateString()}</span>
+                      <span>{formatEventDate(t.event_date)}</span>
                     </div>
                   </div>
                   <ChevronRight className="w-5 h-5 text-gray-600 group-hover:text-amber-400 transition-colors flex-shrink-0" />

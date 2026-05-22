@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trophy, Star, Users, ChevronUp, ChevronDown, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Player, Tournament, TournamentParticipant } from '../lib/database.types';
+import { formatEventDate } from '../lib/dates';
 
 interface RankingsProps {
   onNavigate: (page: string, id?: string) => void;
@@ -28,7 +29,7 @@ export default function Rankings({ onNavigate }: RankingsProps) {
     async function load() {
       const [playersRes, tournamentsRes, participantsRes] = await Promise.all([
         supabase.from('players').select('*'),
-        supabase.from('tournaments').select('*').order('created_at', { ascending: false }),
+        supabase.from('tournaments').select('*').order('event_date', { ascending: false }),
         supabase.from('tournament_participants').select('*'),
       ]);
 
@@ -117,7 +118,7 @@ export default function Rankings({ onNavigate }: RankingsProps) {
           >
             <option value="all">All Tournaments</option>
             {tournaments.map(t => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+              <option key={t.id} value={t.id}>{t.name} ({formatEventDate(t.event_date)})</option>
             ))}
           </select>
         </div>

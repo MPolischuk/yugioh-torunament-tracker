@@ -6,6 +6,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, Player, TournamentParticipant, Match, MatchDuel, Deck } from '../lib/database.types';
+import { formatEventDate } from '../lib/dates';
 
 interface TournamentDetailProps {
   tournamentId: string;
@@ -374,7 +375,8 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
                 {tournament.status}
               </span>
             </div>
-            <div className="flex items-center gap-4 text-gray-400 text-sm">
+            <div className="flex items-center gap-4 text-gray-400 text-sm flex-wrap">
+              <span>{formatEventDate(tournament.event_date)}</span>
               <span>{formatLabels[tournament.format]}</span>
               <span>{participants.length} participant{participants.length !== 1 ? 's' : ''}</span>
               {tournament.current_round > 0 && <span>Round {tournament.current_round}</span>}

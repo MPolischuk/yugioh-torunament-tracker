@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trophy, Swords, Users, TrendingUp, Star, Award } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Player, Tournament } from '../lib/database.types';
+import { formatEventDate } from '../lib/dates';
 
 interface DashboardProps {
   onNavigate: (page: string, id?: string) => void;
@@ -17,7 +18,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     async function load() {
       const [playersRes, tournamentsRes, statsRes] = await Promise.all([
         supabase.from('players').select('*').order('total_points', { ascending: false }).limit(5),
-        supabase.from('tournaments').select('*').order('created_at', { ascending: false }).limit(5),
+        supabase.from('tournaments').select('*').order('event_date', { ascending: false }).limit(5),
         supabase.from('players').select('id', { count: 'exact', head: true }),
       ]);
 
@@ -166,7 +167,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-white font-medium group-hover:text-amber-400 transition-colors truncate">{t.name}</p>
-                    <p className="text-gray-500 text-xs mt-0.5">{formatLabel(t.format)} · Round {t.current_round}</p>
+                    <p className="text-gray-500 text-xs mt-0.5">
+                      {formatEventDate(t.event_date)} · {formatLabel(t.format)}
+                      {t.current_round > 0 && ` · Round ${t.current_round}`}
+                    </p>
                   </div>
                   <span className={`text-xs px-2.5 py-1 rounded-full font-medium flex-shrink-0 ${s.cls}`}>{s.label}</span>
                 </button>

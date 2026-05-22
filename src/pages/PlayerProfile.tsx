@@ -3,6 +3,7 @@ import { ArrowLeft, Users, Star, Plus, Trash2, X, Check, CreditCard as Edit2, Bo
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player, Deck, CardEntry, TournamentParticipant, Tournament, PointTransaction } from '../lib/database.types';
+import { formatEventDate } from '../lib/dates';
 
 interface PlayerProfileProps {
   playerId: string;
@@ -419,7 +420,9 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                   <tr key={h.id}>
                     <td className="px-6 py-4">
                       <p className="text-white font-medium">{h.tournament?.name ?? 'Unknown'}</p>
-                      <p className="text-gray-500 text-xs capitalize">{h.tournament?.format} · {h.tournament?.status}</p>
+                      <p className="text-gray-500 text-xs capitalize">
+                        {h.tournament?.event_date && formatEventDate(h.tournament.event_date)} · {h.tournament?.format} · {h.tournament?.status}
+                      </p>
                     </td>
                     <td className="px-4 py-4 text-right">
                       <span className="text-amber-400 font-bold">{h.points_earned}</span>

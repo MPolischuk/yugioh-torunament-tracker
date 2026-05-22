@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS tournaments (
   format text NOT NULL DEFAULT '1v1' CHECK (format IN ('1v1', 'best-of-3', '2v2')),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'completed')),
   current_round integer NOT NULL DEFAULT 0,
+  event_date date NOT NULL DEFAULT CURRENT_DATE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
