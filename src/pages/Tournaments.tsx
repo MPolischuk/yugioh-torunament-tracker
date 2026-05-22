@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Swords, Plus, X, Check, Clock, Play, Trophy, ChevronRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, TournamentFormat } from '../lib/database.types';
 
 interface TournamentsProps {
@@ -8,6 +9,7 @@ interface TournamentsProps {
 }
 
 export default function Tournaments({ onNavigate }: TournamentsProps) {
+  const { canEdit } = useAuth();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -65,12 +67,14 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
             <p className="text-gray-400 text-sm">{tournaments.length} total</p>
           </div>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
-        >
-          <Plus className="w-4 h-4" /> New Tournament
-        </button>
+        {canEdit && (
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
+          >
+            <Plus className="w-4 h-4" /> New Tournament
+          </button>
+        )}
       </div>
 
       {/* Filter tabs */}
@@ -89,7 +93,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
       </div>
 
       {/* Create form */}
-      {showForm && (
+      {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
           <h3 className="text-white font-semibold">New Tournament</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

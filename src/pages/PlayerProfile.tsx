@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Users, Star, Plus, Trash2, X, Check, CreditCard as Edit2, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import type { Player, Deck, CardEntry, TournamentParticipant, Tournament, PointTransaction } from '../lib/database.types';
 
 interface PlayerProfileProps {
@@ -11,6 +12,7 @@ interface PlayerProfileProps {
 type CardType = 'main' | 'extra' | 'side';
 
 export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) {
+  const { canEdit } = useAuth();
   const [player, setPlayer] = useState<Player | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [history, setHistory] = useState<(TournamentParticipant & { tournament: Tournament })[]>([]);
@@ -153,12 +155,14 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                   <Users className="w-8 h-8 text-gray-400" />
                 )}
               </div>
-              <button
-                onClick={() => { setEditPhoto(player.photo_url); setEditingPhoto(true); }}
-                className="absolute -bottom-1 -right-1 w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center hover:bg-amber-400 transition-colors"
-              >
-                <Edit2 className="w-3 h-3 text-gray-950" />
-              </button>
+              {canEdit && (
+                <button
+                  onClick={() => { setEditPhoto(player.photo_url); setEditingPhoto(true); }}
+                  className="absolute -bottom-1 -right-1 w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center hover:bg-amber-400 transition-colors"
+                >
+                  <Edit2 className="w-3 h-3 text-gray-950" />
+                </button>
+              )}
             </div>
             <div className="flex-1 pb-1">
               {editingName ? (
@@ -177,9 +181,11 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
               ) : (
                 <div className="flex items-center gap-2">
                   <h1 className="text-2xl font-bold text-white">{player.name}</h1>
-                  <button onClick={() => { setEditName(player.name); setEditingName(true); }} className="text-gray-500 hover:text-amber-400 transition-colors">
-                    <Edit2 className="w-4 h-4" />
-                  </button>
+                  {canEdit && (
+                    <button onClick={() => { setEditName(player.name); setEditingName(true); }} className="text-gray-500 hover:text-amber-400 transition-colors">
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -228,15 +234,17 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <p className="text-gray-400 text-sm">{decks.length} deck{decks.length !== 1 ? 's' : ''}</p>
-            <button
-              onClick={() => setShowDeckForm(true)}
-              className="flex items-center gap-2 text-amber-400 hover:text-amber-300 text-sm font-medium transition-colors"
-            >
-              <Plus className="w-4 h-4" /> Add Deck
-            </button>
+            {canEdit && (
+              <button
+                onClick={() => setShowDeckForm(true)}
+                className="flex items-center gap-2 text-amber-400 hover:text-amber-300 text-sm font-medium transition-colors"
+              >
+                <Plus className="w-4 h-4" /> Add Deck
+              </button>
+            )}
           </div>
 
-          {showDeckForm && (
+          {canEdit && showDeckForm && (
             <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-4 space-y-3">
               <h3 className="text-white font-semibold text-sm">New Deck</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -288,28 +296,32 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                     <span>Side: <span className="text-white">{sideCount}</span></span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => { setAddingCardTo(addingCardTo === deck.id ? null : deck.id); setExpandedDeck(deck.id); }}
-                      className="p-1.5 text-gray-400 hover:text-amber-400 hover:bg-gray-800 rounded-lg transition-colors"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        onClick={() => { setAddingCardTo(addingCardTo === deck.id ? null : deck.id); setExpandedDeck(deck.id); }}
+                        className="p-1.5 text-gray-400 hover:text-amber-400 hover:bg-gray-800 rounded-lg transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       onClick={() => setExpandedDeck(isExpanded ? null : deck.id)}
                       className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     </button>
-                    <button
-                      onClick={() => deleteDeck(deck.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        onClick={() => deleteDeck(deck.id)}
+                        className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {addingCardTo === deck.id && (
+                {canEdit && addingCardTo === deck.id && (
                   <div className="px-4 pb-4 border-t border-gray-800 pt-3 bg-gray-800/40">
                     <div className="flex gap-2 flex-wrap">
                       <input
@@ -363,12 +375,14 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
                                 <span className="text-gray-300 text-sm">{card.name}</span>
                                 <div className="flex items-center gap-2">
                                   <span className="text-gray-500 text-xs">x{card.quantity}</span>
-                                  <button
-                                    onClick={() => removeCard(deck.id, card.name, type)}
-                                    className="opacity-0 group-hover/card:opacity-100 p-0.5 text-gray-500 hover:text-red-400 transition-all"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
+                                  {canEdit && (
+                                    <button
+                                      onClick={() => removeCard(deck.id, card.name, type)}
+                                      className="opacity-0 group-hover/card:opacity-100 p-0.5 text-gray-500 hover:text-red-400 transition-all"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             ))}
@@ -424,33 +438,34 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
       {/* Points log tab */}
       {tab === 'points' && (
         <div className="space-y-4">
-          {/* Manual adjustment */}
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
-            <h3 className="text-white font-semibold text-sm">Manual Point Adjustment</h3>
-            <div className="flex gap-3 flex-wrap">
-              <input
-                type="number"
-                placeholder="Points (e.g. 3 or -3)"
-                value={manualPoints}
-                onChange={e => setManualPoints(e.target.value)}
-                className="w-48 bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
-              />
-              <input
-                type="text"
-                placeholder="Reason (optional)"
-                value={manualReason}
-                onChange={e => setManualReason(e.target.value)}
-                className="flex-1 min-w-[160px] bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
-              />
-              <button
-                onClick={addManualPoints}
-                disabled={savingPoints || !manualPoints}
-                className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
-              >
-                Apply
-              </button>
+          {canEdit && (
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
+              <h3 className="text-white font-semibold text-sm">Manual Point Adjustment</h3>
+              <div className="flex gap-3 flex-wrap">
+                <input
+                  type="number"
+                  placeholder="Points (e.g. 3 or -3)"
+                  value={manualPoints}
+                  onChange={e => setManualPoints(e.target.value)}
+                  className="w-48 bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
+                />
+                <input
+                  type="text"
+                  placeholder="Reason (optional)"
+                  value={manualReason}
+                  onChange={e => setManualReason(e.target.value)}
+                  className="flex-1 min-w-[160px] bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 placeholder-gray-600"
+                />
+                <button
+                  onClick={addManualPoints}
+                  disabled={savingPoints || !manualPoints}
+                  className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
+                >
+                  Apply
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
             {transactions.length === 0 ? (

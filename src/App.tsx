@@ -1,21 +1,25 @@
 import { useState } from 'react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Navigation from './components/Navigation';
+import ReadOnlyBanner from './components/ReadOnlyBanner';
 import Dashboard from './pages/Dashboard';
 import Players from './pages/Players';
 import PlayerProfile from './pages/PlayerProfile';
 import Tournaments from './pages/Tournaments';
 import TournamentDetail from './pages/TournamentDetail';
 import Rankings from './pages/Rankings';
+import Login from './pages/Login';
 
-type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings' | 'player' | 'tournament';
+type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings' | 'player' | 'tournament' | 'login';
 
 interface NavState {
   page: Page;
   id?: string;
 }
 
-export default function App() {
+function AppContent() {
   const [nav, setNav] = useState<NavState>({ page: 'dashboard' });
+  const { canEdit, loading: authLoading } = useAuth();
 
   function navigate(page: string, id?: string) {
     setNav({ page: page as Page, id });
@@ -24,12 +28,31 @@ export default function App() {
 
   const topLevelPage = (['dashboard', 'players', 'tournaments', 'rankings'] as Page[]).includes(nav.page)
     ? nav.page as 'dashboard' | 'players' | 'tournaments' | 'rankings'
-    : nav.page === 'player' ? 'players' : 'tournaments';
+    : nav.page === 'player' ? 'players' : nav.page === 'login' ? 'dashboard' : 'tournaments';
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      <Navigation currentPage={topLevelPage} onNavigate={p => navigate(p)} />
+      <Navigation
+        currentPage={topLevelPage}
+        onNavigate={p => navigate(p)}
+        onLogin={() => navigate('login')}
+      />
+      {!canEdit && nav.page !== 'login' && <ReadOnlyBanner />}
       <main>
+        {nav.page === 'login' && (
+          <Login
+            onBack={() => navigate('dashboard')}
+            onSuccess={() => navigate('dashboard')}
+          />
+        )}
         {nav.page === 'dashboard' && <Dashboard onNavigate={navigate} />}
         {nav.page === 'players' && <Players onNavigate={navigate} />}
         {nav.page === 'player' && nav.id && (
@@ -49,5 +72,13 @@ export default function App() {
         {nav.page === 'rankings' && <Rankings onNavigate={navigate} />}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

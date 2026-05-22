@@ -1,11 +1,13 @@
-import { Trophy, Users, Swords, BarChart2, Menu, X } from 'lucide-react';
+import { Trophy, Users, Swords, BarChart2, Menu, X, LogIn, LogOut, Shield } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 
 type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings';
 
 interface NavigationProps {
   currentPage: Page;
   onNavigate: (page: Page) => void;
+  onLogin: () => void;
 }
 
 const navItems: { id: Page; label: string; Icon: typeof Trophy }[] = [
@@ -15,8 +17,9 @@ const navItems: { id: Page; label: string; Icon: typeof Trophy }[] = [
   { id: 'rankings', label: 'Rankings', Icon: Trophy },
 ];
 
-export default function Navigation({ currentPage, onNavigate }: NavigationProps) {
+export default function Navigation({ currentPage, onNavigate, onLogin }: NavigationProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, isAdmin, signOut } = useAuth();
 
   return (
     <>
@@ -49,6 +52,27 @@ export default function Navigation({ currentPage, onNavigate }: NavigationProps)
                   {label}
                 </button>
               ))}
+              {isAdmin ? (
+                <div className="flex items-center gap-2 ml-2 pl-2 border-l border-gray-800">
+                  <span className="flex items-center gap-1 text-amber-400 text-xs font-medium">
+                    <Shield className="w-3.5 h-3.5" /> Admin
+                  </span>
+                  <button
+                    onClick={() => signOut()}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" /> Salir
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={onLogin}
+                  className="flex items-center gap-2 ml-2 px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+                >
+                  <LogIn className="w-4 h-4" />
+                  {user ? 'Sin permisos' : 'Admin'}
+                </button>
+              )}
             </div>
 
             {/* Mobile menu button */}
@@ -78,6 +102,21 @@ export default function Navigation({ currentPage, onNavigate }: NavigationProps)
                 {label}
               </button>
             ))}
+            {isAdmin ? (
+              <button
+                onClick={() => { signOut(); setMobileOpen(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+              >
+                <LogOut className="w-4 h-4" /> Cerrar sesión
+              </button>
+            ) : (
+              <button
+                onClick={() => { onLogin(); setMobileOpen(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-amber-400 hover:bg-gray-800"
+              >
+                <LogIn className="w-4 h-4" /> Acceso administrador
+              </button>
+            )}
           </div>
         )}
       </nav>

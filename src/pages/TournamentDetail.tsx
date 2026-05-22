@@ -4,6 +4,7 @@ import {
   ChevronRight, Star, Play, AlertCircle
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, Player, TournamentParticipant, Match, MatchDuel, Deck } from '../lib/database.types';
 
 interface TournamentDetailProps {
@@ -26,6 +27,7 @@ interface MatchWithPlayers extends Match {
 }
 
 export default function TournamentDetail({ tournamentId, onBack, onNavigatePlayer }: TournamentDetailProps) {
+  const { canEdit } = useAuth();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [participants, setParticipants] = useState<ParticipantWithPlayer[]>([]);
   const [matches, setMatches] = useState<MatchWithPlayers[]>([]);
@@ -378,36 +380,38 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
               {tournament.current_round > 0 && <span>Round {tournament.current_round}</span>}
             </div>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            {tournament.status === 'pending' && participants.length >= 2 && (
-              <button
-                onClick={startTournament}
-                className="flex items-center gap-2 bg-green-500 hover:bg-green-400 text-white font-semibold px-4 py-2 rounded-lg transition-colors text-sm shadow-md shadow-green-500/20"
-              >
-                <Play className="w-4 h-4" /> Start Tournament
-              </button>
-            )}
-            {tournament.status === 'active' && allCurrentRoundComplete && (
-              <button
-                onClick={() => generateNextRound()}
-                disabled={generating}
-                className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors text-sm"
-              >
-                <Shuffle className="w-4 h-4" /> {generating ? 'Generating...' : 'Next Round'}
-              </button>
-            )}
-            {tournament.status === 'active' && (
-              <button
-                onClick={completeTournament}
-                className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors text-sm"
-              >
-                <Trophy className="w-4 h-4" /> End Tournament
-              </button>
-            )}
-          </div>
+          {canEdit && (
+            <div className="flex gap-2 flex-wrap">
+              {tournament.status === 'pending' && participants.length >= 2 && (
+                <button
+                  onClick={startTournament}
+                  className="flex items-center gap-2 bg-green-500 hover:bg-green-400 text-white font-semibold px-4 py-2 rounded-lg transition-colors text-sm shadow-md shadow-green-500/20"
+                >
+                  <Play className="w-4 h-4" /> Start Tournament
+                </button>
+              )}
+              {tournament.status === 'active' && allCurrentRoundComplete && (
+                <button
+                  onClick={() => generateNextRound()}
+                  disabled={generating}
+                  className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors text-sm"
+                >
+                  <Shuffle className="w-4 h-4" /> {generating ? 'Generating...' : 'Next Round'}
+                </button>
+              )}
+              {tournament.status === 'active' && (
+                <button
+                  onClick={completeTournament}
+                  className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors text-sm"
+                >
+                  <Trophy className="w-4 h-4" /> End Tournament
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {tournament.status === 'pending' && participants.length < 2 && (
+        {canEdit && tournament.status === 'pending' && participants.length < 2 && (
           <div className="mt-4 flex items-center gap-2 text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-4 py-3 text-sm">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             Add at least 2 participants to start the tournament.
@@ -433,7 +437,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
       {/* Participants tab */}
       {tab === 'participants' && (
         <div className="space-y-4">
-          {tournament.status === 'pending' && (
+          {canEdit && tournament.status === 'pending' && (
             <div className="flex justify-end">
               <button
                 onClick={() => setShowAddPlayer(true)}
@@ -444,7 +448,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
             </div>
           )}
 
-          {showAddPlayer && (
+          {canEdit && showAddPlayer && (
             <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-4 space-y-3">
               <h3 className="text-white font-semibold text-sm">Add Participant</h3>
               {availablePlayers.length === 0 ? (
@@ -524,7 +528,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
                     <span className="text-red-400 text-xs hidden sm:block">{p.losses}L</span>
                     <span className="text-gray-400 text-xs hidden sm:block">{p.ties}T</span>
                   </div>
-                  {tournament.status === 'pending' && (
+                  {canEdit && tournament.status === 'pending' && (
                     <button
                       onClick={() => removeParticipant(p.id)}
                       className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
@@ -562,6 +566,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
                     key={match.id}
                     match={match}
                     format={tournament.format}
+                    canEdit={canEdit}
                     isRecording={recordingMatch === match.id}
                     duelResults={duelResults}
                     onStartRecord={() => { setRecordingMatch(match.id); setDuelResults({}); }}
@@ -635,6 +640,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
 interface MatchCardProps {
   match: MatchWithPlayers;
   format: string;
+  canEdit: boolean;
   isRecording: boolean;
   duelResults: Record<number, 'a' | 'b' | 'tie'>;
   onStartRecord: () => void;
@@ -645,7 +651,7 @@ interface MatchCardProps {
 }
 
 function MatchCard({
-  match, format, isRecording, duelResults,
+  match, format, canEdit, isRecording, duelResults,
   onStartRecord, onCancelRecord, onSetDuelResult, onSubmit, onNavigatePlayer,
 }: MatchCardProps) {
   const maxDuels = format === 'best-of-3' ? 3 : 1;
@@ -713,22 +719,24 @@ function MatchCard({
           </div>
 
           {/* Action */}
-          <div className="flex-shrink-0 ml-2">
-            {match.status === 'completed' ? (
-              <span className="text-gray-600 text-xs">Done</span>
-            ) : isRecording ? (
-              <button onClick={onCancelRecord} className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
-                <X className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                onClick={onStartRecord}
-                className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
-              >
-                <Play className="w-3 h-3" /> Record
-              </button>
-            )}
-          </div>
+          {canEdit && (
+            <div className="flex-shrink-0 ml-2">
+              {match.status === 'completed' ? (
+                <span className="text-gray-600 text-xs">Done</span>
+              ) : isRecording ? (
+                <button onClick={onCancelRecord} className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  onClick={onStartRecord}
+                  className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                >
+                  <Play className="w-3 h-3" /> Record
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Duel result display for completed best-of-3 */}
@@ -748,7 +756,7 @@ function MatchCard({
       </div>
 
       {/* Recording panel */}
-      {isRecording && (
+      {canEdit && isRecording && (
         <div className="border-t border-gray-800 bg-gray-800/50 p-4 space-y-3">
           <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">
             {format === 'best-of-3' ? 'Record Duels (first to 2 wins)' : 'Select Match Result'}

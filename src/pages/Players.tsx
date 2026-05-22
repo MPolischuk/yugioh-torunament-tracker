@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Users, Plus, Search, Star, CreditCard as Edit2, Trash2, X, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import type { Player } from '../lib/database.types';
 
 interface PlayersProps {
@@ -8,6 +9,7 @@ interface PlayersProps {
 }
 
 export default function Players({ onNavigate }: PlayersProps) {
+  const { canEdit } = useAuth();
   const [players, setPlayers] = useState<Player[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -62,13 +64,15 @@ export default function Players({ onNavigate }: PlayersProps) {
             <p className="text-gray-400 text-sm">{players.length} registered</p>
           </div>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
-        >
-          <Plus className="w-4 h-4" />
-          Add Duelist
-        </button>
+        {canEdit && (
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-gray-950 font-semibold px-4 py-2 rounded-lg transition-colors shadow-md shadow-amber-500/20 text-sm"
+          >
+            <Plus className="w-4 h-4" />
+            Add Duelist
+          </button>
+        )}
       </div>
 
       {/* Search */}
@@ -84,7 +88,7 @@ export default function Players({ onNavigate }: PlayersProps) {
       </div>
 
       {/* Add form */}
-      {showForm && (
+      {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
           <h3 className="text-white font-semibold">New Duelist</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -158,31 +162,33 @@ export default function Players({ onNavigate }: PlayersProps) {
                     <p className="text-gray-500 text-xs">Since {new Date(player.created_at).toLocaleDateString()}</p>
                   </div>
                 </button>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
-                  <button
-                    onClick={() => onNavigate('player', player.id)}
-                    className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                  {deleteConfirm === player.id ? (
-                    <div className="flex gap-1">
-                      <button onClick={() => handleDelete(player.id)} className="p-1.5 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => setDeleteConfirm(null)} className="p-1.5 text-gray-400 hover:bg-gray-700 rounded-lg transition-colors">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
+                {canEdit && (
+                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
                     <button
-                      onClick={() => setDeleteConfirm(player.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                      onClick={() => onNavigate('player', player.id)}
+                      className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Edit2 className="w-3.5 h-3.5" />
                     </button>
-                  )}
-                </div>
+                    {deleteConfirm === player.id ? (
+                      <div className="flex gap-1">
+                        <button onClick={() => handleDelete(player.id)} className="p-1.5 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => setDeleteConfirm(null)} className="p-1.5 text-gray-400 hover:bg-gray-700 rounded-lg transition-colors">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setDeleteConfirm(player.id)}
+                        className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-gray-800">
                 <div className="flex items-center gap-1">
