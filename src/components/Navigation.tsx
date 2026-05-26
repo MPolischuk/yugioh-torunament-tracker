@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from '../lib/i18n';
 
-type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings';
+type Page = 'dashboard' | 'players' | 'tournaments' | 'leagues' | 'rankings';
 
 interface NavigationProps {
   currentPage: Page;
@@ -15,6 +15,7 @@ const navItems: { id: Page; label: string; Icon: typeof Trophy }[] = [
   { id: 'dashboard', label: t.nav.dashboard, Icon: BarChart2 },
   { id: 'players', label: t.nav.players, Icon: Users },
   { id: 'tournaments', label: t.nav.tournaments, Icon: Swords },
+  { id: 'leagues', label: t.nav.leagues, Icon: Trophy },
   { id: 'rankings', label: t.nav.rankings, Icon: Trophy },
 ];
 

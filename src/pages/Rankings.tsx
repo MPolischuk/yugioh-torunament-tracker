@@ -1,51 +1,56 @@
 import { useEffect, useState } from 'react';
 import { Trophy, Star, Users, ChevronUp, ChevronDown, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import type { Player, Tournament, TournamentParticipant } from '../lib/database.types';
-import { formatEventDate } from '../lib/dates';
+import type { Player, SeasonParticipant, TournamentParticipant } from '../lib/database.types';
 import { t } from '../lib/i18n';
+import { compareByStanding } from '../lib/rankingSort';
 
 interface RankingsProps {
   onNavigate: (page: string, id?: string) => void;
 }
 
 interface PlayerRank extends Player {
-  wins: number;
-  losses: number;
-  ties: number;
-  tournamentsPlayed: number;
+  local_wins: number;
+  local_losses: number;
+  local_ties: number;
+  local_tournamentsPlayed: number;
+  league_wins: number;
+  league_losses: number;
+  league_seasonsPlayed: number;
 }
 
-type SortKey = 'total_points' | 'wins' | 'tournamentsPlayed';
+type SortKey = 'points' | 'wins' | 'played';
 
 export default function Rankings({ onNavigate }: RankingsProps) {
   const [players, setPlayers] = useState<PlayerRank[]>([]);
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [selectedTournament, setSelectedTournament] = useState<string>('all');
-  const [sortKey, setSortKey] = useState<SortKey>('total_points');
+  const [category, setCategory] = useState<'global' | 'local' | 'league'>('global');
+  const [sortKey, setSortKey] = useState<SortKey>('points');
   const [sortAsc, setSortAsc] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
-      const [playersRes, tournamentsRes, participantsRes] = await Promise.all([
+      const [playersRes, participantsRes, seasonParticipantsRes] = await Promise.all([
         supabase.from('players').select('*'),
-        supabase.from('tournaments').select('*').order('event_date', { ascending: false }),
         supabase.from('tournament_participants').select('*'),
+        supabase.from('season_participants').select('*'),
       ]);
 
       const allPlayers = playersRes.data ?? [];
       const allParticipants = (participantsRes.data ?? []) as TournamentParticipant[];
-      if (tournamentsRes.data) setTournaments(tournamentsRes.data);
-
+      const allSeasonParticipants = (seasonParticipantsRes.data ?? []) as SeasonParticipant[];
       const ranked: PlayerRank[] = allPlayers.map(p => {
         const parts = allParticipants.filter(tp => tp.player_id === p.id);
+        const sParts = allSeasonParticipants.filter(sp => sp.player_id === p.id);
         return {
           ...p,
-          wins: parts.reduce((s, tp) => s + tp.wins, 0),
-          losses: parts.reduce((s, tp) => s + tp.losses, 0),
-          ties: parts.reduce((s, tp) => s + tp.ties, 0),
-          tournamentsPlayed: parts.length,
+          local_wins: parts.reduce((s, tp) => s + tp.wins, 0),
+          local_losses: parts.reduce((s, tp) => s + tp.losses, 0),
+          local_ties: parts.reduce((s, tp) => s + tp.ties, 0),
+          local_tournamentsPlayed: parts.length,
+          league_wins: sParts.reduce((s, sp) => s + sp.wins, 0),
+          league_losses: sParts.reduce((s, sp) => s + sp.losses, 0),
+          league_seasonsPlayed: sParts.length,
         };
       });
 
@@ -55,19 +60,49 @@ export default function Rankings({ onNavigate }: RankingsProps) {
     load();
   }, []);
 
-  const filteredPlayers = () => {
-    let list = [...players];
-
-    if (selectedTournament !== 'all') {
-      const parts = players.filter(p => {
-        return true;
-      });
-      void parts;
+  const statsOf = (p: PlayerRank) => {
+    if (category === 'league') {
+      return {
+        points: p.league_points ?? 0,
+        wins: p.league_wins,
+        losses: p.league_losses,
+        played: p.league_seasonsPlayed,
+      };
     }
+    if (category === 'local') {
+      return {
+        points: p.local_points ?? 0,
+        wins: p.local_wins,
+        losses: p.local_losses,
+        played: p.local_tournamentsPlayed,
+      };
+    }
+    return {
+      points: p.total_points ?? 0,
+      wins: p.league_wins + p.local_wins,
+      losses: p.league_losses + p.local_losses,
+      played: p.league_seasonsPlayed + p.local_tournamentsPlayed,
+    };
+  };
+
+  const filteredPlayers = () => {
+    const list = [...players];
 
     return list.sort((a, b) => {
-      const diff = a[sortKey] - b[sortKey];
-      return sortAsc ? diff : -diff;
+      const sa = statsOf(a);
+      const sb = statsOf(b);
+
+      let primary = 0;
+      if (sortKey === 'points') primary = sa.points - sb.points;
+      else if (sortKey === 'wins') primary = sa.wins - sb.wins;
+      else primary = sa.played - sb.played;
+
+      if (primary !== 0) return sortAsc ? primary : -primary;
+
+      const standing = compareByStanding(sa, sb);
+      if (standing !== 0) return standing;
+
+      return a.name.localeCompare(b.name, 'es');
     });
   };
 
@@ -96,6 +131,14 @@ export default function Rankings({ onNavigate }: RankingsProps) {
   );
 
   const sorted = filteredPlayers();
+  const pointsOf = (p: PlayerRank) => category === 'global'
+    ? p.total_points
+    : category === 'local'
+      ? p.local_points
+      : p.league_points;
+  const winsOf = (p: PlayerRank) => category === 'league' ? p.league_wins : p.local_wins;
+  const lossesOf = (p: PlayerRank) => category === 'league' ? p.league_losses : p.local_losses;
+  const playedOf = (p: PlayerRank) => category === 'league' ? p.league_seasonsPlayed : p.local_tournamentsPlayed;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -112,16 +155,19 @@ export default function Rankings({ onNavigate }: RankingsProps) {
 
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-gray-400" />
-          <select
-            value={selectedTournament}
-            onChange={e => setSelectedTournament(e.target.value)}
-            className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500 transition-colors"
-          >
-            <option value="all">{t.common.allTournaments}</option>
-            {tournaments.map(t => (
-              <option key={t.id} value={t.id}>{t.name} ({formatEventDate(t.event_date)})</option>
+          <div className="flex gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
+            {(['global', 'local', 'league'] as const).map(c => (
+              <button
+                key={c}
+                onClick={() => setCategory(c)}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  category === c ? 'bg-amber-500 text-gray-950 shadow-md shadow-amber-500/20' : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {c === 'global' ? 'Global' : c === 'local' ? 'Locales' : 'Liga'}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       </div>
 
@@ -149,7 +195,7 @@ export default function Rankings({ onNavigate }: RankingsProps) {
                 </div>
                 <div className="text-center min-w-0 w-full">
                   <p className="text-white text-xs font-semibold truncate">{player.name}</p>
-                  <p className="text-amber-400 text-sm font-bold">{player.total_points} {t.common.pts}</p>
+                  <p className="text-amber-400 text-sm font-bold">{pointsOf(player)} {t.common.pts}</p>
                 </div>
               </button>
             );
@@ -165,8 +211,8 @@ export default function Rankings({ onNavigate }: RankingsProps) {
               <th className="text-left text-gray-400 text-xs font-medium px-6 py-3 w-12">#</th>
               <th className="text-left text-gray-400 text-xs font-medium px-4 py-3">{t.common.duelist}</th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">
-                <button onClick={() => toggleSort('total_points')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
-                  {t.common.points} <SortIcon k="total_points" />
+                <button onClick={() => toggleSort('points')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
+                  {t.common.points} <SortIcon k="points" />
                 </button>
               </th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">
@@ -177,8 +223,8 @@ export default function Rankings({ onNavigate }: RankingsProps) {
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden sm:table-cell">{t.common.losses}</th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">{t.common.ties}</th>
               <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">
-                <button onClick={() => toggleSort('tournamentsPlayed')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
-                  {t.common.tournaments} <SortIcon k="tournamentsPlayed" />
+                <button onClick={() => toggleSort('played')} className="flex items-center gap-1 ml-auto hover:text-white transition-colors">
+                  {category === 'league' ? 'Temporadas' : t.common.tournaments} <SortIcon k="played" />
                 </button>
               </th>
             </tr>
@@ -214,13 +260,13 @@ export default function Rankings({ onNavigate }: RankingsProps) {
                 <td className="px-4 py-4 text-right">
                   <div className="flex items-center justify-end gap-1">
                     <Star className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-amber-400 font-bold">{player.total_points}</span>
+                    <span className="text-amber-400 font-bold">{pointsOf(player)}</span>
                   </div>
                 </td>
-                <td className="px-4 py-4 text-right text-green-400 font-medium hidden sm:table-cell">{player.wins}</td>
-                <td className="px-4 py-4 text-right text-red-400 font-medium hidden sm:table-cell">{player.losses}</td>
-                <td className="px-4 py-4 text-right text-gray-400 font-medium hidden md:table-cell">{player.ties}</td>
-                <td className="px-4 py-4 text-right text-gray-400 font-medium hidden md:table-cell">{player.tournamentsPlayed}</td>
+                <td className="px-4 py-4 text-right text-green-400 font-medium hidden sm:table-cell">{winsOf(player)}</td>
+                <td className="px-4 py-4 text-right text-red-400 font-medium hidden sm:table-cell">{lossesOf(player)}</td>
+                <td className="px-4 py-4 text-right text-gray-400 font-medium hidden md:table-cell">{category === 'league' ? '—' : player.local_ties}</td>
+                <td className="px-4 py-4 text-right text-gray-400 font-medium hidden md:table-cell">{playedOf(player)}</td>
               </tr>
             ))}
           </tbody>

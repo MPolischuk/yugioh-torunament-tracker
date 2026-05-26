@@ -18,6 +18,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   const [form, setForm] = useState({
     name: '',
     format: '1v1' as TournamentFormat,
+    competition_mode: 'rounds' as 'rounds' | 'elimination',
     event_date: todayDateInputValue(),
   });
   const [saving, setSaving] = useState(false);
@@ -37,9 +38,10 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
     await supabase.from('tournaments').insert({
       name: form.name.trim(),
       format: form.format,
+      competition_mode: form.competition_mode,
       event_date: form.event_date,
     });
-    setForm({ name: '', format: '1v1', event_date: todayDateInputValue() });
+    setForm({ name: '', format: '1v1', competition_mode: 'rounds', event_date: todayDateInputValue() });
     setShowForm(false);
     setSaving(false);
     load();
@@ -100,7 +102,7 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
       {canEdit && showForm && (
         <div className="bg-gray-900 border border-amber-500/30 rounded-xl p-5 space-y-4">
           <h3 className="text-white font-semibold">{t.tournaments.newTournamentForm}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.nameRequired}</label>
               <input
@@ -131,13 +133,23 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
               >
                 <option value="1v1">{t.tournamentFormat['1v1']}</option>
                 <option value="best-of-3">{t.tournamentFormat['best-of-3']}</option>
-                <option value="2v2">{t.tournamentFormat['2v2']}</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs font-medium block mb-1.5">{t.common.mode}</label>
+              <select
+                value={form.competition_mode}
+                onChange={e => setForm(f => ({ ...f, competition_mode: e.target.value as 'rounds' | 'elimination' }))}
+                className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-amber-500 transition-colors text-sm"
+              >
+                <option value="rounds">{t.tournaments.competitionMode.rounds}</option>
+                <option value="elimination">{t.tournaments.competitionMode.elimination}</option>
               </select>
             </div>
           </div>
           <div className="flex gap-3 justify-end">
             <button
-              onClick={() => { setShowForm(false); setForm({ name: '', format: '1v1', event_date: todayDateInputValue() }); }}
+              onClick={() => { setShowForm(false); setForm({ name: '', format: '1v1', competition_mode: 'rounds', event_date: todayDateInputValue() }); }}
               className="flex items-center gap-2 text-gray-400 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm"
             >
               <X className="w-4 h-4" /> {t.common.cancel}

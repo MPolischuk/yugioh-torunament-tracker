@@ -13,18 +13,31 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [topPlayers, setTopPlayers] = useState<Player[]>([]);
   const [recentTournaments, setRecentTournaments] = useState<Tournament[]>([]);
   const [stats, setStats] = useState({ players: 0, tournaments: 0, activeTournaments: 0 });
+  const [best, setBest] = useState<{ global: Player | null; local: Player | null; league: Player | null }>({
+    global: null,
+    local: null,
+    league: null,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
-      const [playersRes, tournamentsRes, statsRes] = await Promise.all([
+      const [playersRes, tournamentsRes, statsRes, bestGlobalRes, bestLocalRes, bestLeagueRes] = await Promise.all([
         supabase.from('players').select('*').order('total_points', { ascending: false }).limit(5),
         supabase.from('tournaments').select('*').order('event_date', { ascending: false }).limit(5),
         supabase.from('players').select('id', { count: 'exact', head: true }),
+        supabase.from('players').select('*').order('total_points', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('players').select('*').order('local_points', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('players').select('*').order('league_points', { ascending: false }).limit(1).maybeSingle(),
       ]);
 
       if (playersRes.data) setTopPlayers(playersRes.data);
       if (tournamentsRes.data) setRecentTournaments(tournamentsRes.data);
+      setBest({
+        global: (bestGlobalRes.data as Player) ?? null,
+        local: (bestLocalRes.data as Player) ?? null,
+        league: (bestLeagueRes.data as Player) ?? null,
+      });
 
       const activeTournaments = tournamentsRes.data?.filter(tor => tor.status === 'active').length ?? 0;
       setStats({
@@ -67,10 +80,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             </div>
           </div>
           <p className="text-gray-300 max-w-lg">
-            {t.dashboard.description}{' '}
-            <span className="text-amber-400 font-semibold">{t.dashboard.pointsWin}</span>;
-            {' '}{t.dashboard.descriptionTie}{' '}
-            <span className="text-amber-400 font-semibold">{t.dashboard.pointsTie}</span>.
+            {t.dashboard.description}
           </p>
         </div>
       </div>
@@ -89,6 +99,43 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             <p className={`text-3xl font-bold ${color}`}>{value}</p>
           </div>
         ))}
+      </div>
+
+      {/* Best duelists indicators */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[
+          { key: 'league' as const, title: 'Mejor — Liga' },
+          { key: 'local' as const, title: 'Mejor — Local' },
+          { key: 'global' as const, title: 'Mejor — Global' },
+        ].map(({ key, title }) => {
+          const p = best[key];
+          const points =
+            key === 'league' ? (p?.league_points ?? 0) :
+            key === 'local' ? (p?.local_points ?? 0) :
+            (p?.total_points ?? 0);
+          return (
+            <div key={key} className="bg-gray-900 rounded-xl border border-gray-800 p-5">
+              <div className="text-gray-400 text-xs font-medium">{title}</div>
+              {!p ? (
+                <div className="text-gray-500 text-sm mt-2">Sin actividad aún</div>
+              ) : (
+                <div className="flex items-center gap-3 mt-3">
+                  <div className="w-10 h-10 rounded-full bg-gray-700 overflow-hidden flex items-center justify-center flex-shrink-0">
+                    {p.photo_url ? (
+                      <img src={p.photo_url} alt={p.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Users className="w-5 h-5 text-gray-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-white font-semibold truncate">{p.name}</div>
+                    <div className="text-amber-400 text-sm font-bold">{points} {t.common.pts}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -8,10 +8,23 @@ import PlayerProfile from './pages/PlayerProfile';
 import Tournaments from './pages/Tournaments';
 import TournamentDetail from './pages/TournamentDetail';
 import Rankings from './pages/Rankings';
+import Leagues from './pages/Leagues';
+import LeagueDetail from './pages/LeagueDetail';
+import SeasonDetail from './pages/SeasonDetail';
 import Login from './pages/Login';
 import InstallPwaPrompt from './components/InstallPwaPrompt';
 
-type Page = 'dashboard' | 'players' | 'tournaments' | 'rankings' | 'player' | 'tournament' | 'login';
+type Page =
+  | 'dashboard'
+  | 'players'
+  | 'tournaments'
+  | 'leagues'
+  | 'rankings'
+  | 'player'
+  | 'tournament'
+  | 'league'
+  | 'season'
+  | 'login';
 
 interface NavState {
   page: Page;
@@ -27,9 +40,15 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const topLevelPage = (['dashboard', 'players', 'tournaments', 'rankings'] as Page[]).includes(nav.page)
-    ? nav.page as 'dashboard' | 'players' | 'tournaments' | 'rankings'
-    : nav.page === 'player' ? 'players' : nav.page === 'login' ? 'dashboard' : 'tournaments';
+  const topLevelPage = (['dashboard', 'players', 'tournaments', 'leagues', 'rankings'] as Page[]).includes(nav.page)
+    ? nav.page as 'dashboard' | 'players' | 'tournaments' | 'leagues' | 'rankings'
+    : nav.page === 'player'
+      ? 'players'
+      : nav.page === 'league' || nav.page === 'season'
+        ? 'leagues'
+        : nav.page === 'login'
+          ? 'dashboard'
+          : 'tournaments';
 
   if (authLoading) {
     return (
@@ -67,6 +86,21 @@ function AppContent() {
           <TournamentDetail
             tournamentId={nav.id}
             onBack={() => navigate('tournaments')}
+            onNavigatePlayer={id => navigate('player', id)}
+          />
+        )}
+        {nav.page === 'leagues' && <Leagues onNavigate={navigate} />}
+        {nav.page === 'league' && nav.id && (
+          <LeagueDetail
+            leagueId={nav.id}
+            onBack={() => navigate('leagues')}
+            onNavigateSeason={id => navigate('season', id)}
+          />
+        )}
+        {nav.page === 'season' && nav.id && (
+          <SeasonDetail
+            seasonId={nav.id}
+            onBack={() => navigate('leagues')}
             onNavigatePlayer={id => navigate('player', id)}
           />
         )}

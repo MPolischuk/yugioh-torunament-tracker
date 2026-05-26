@@ -9,6 +9,8 @@ import type { Tournament, Player, TournamentParticipant, Match, MatchDuel, Deck 
 import { formatEventDate } from '../lib/dates';
 import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
 import { revertMatchPoints, revertTournamentPoints } from '../lib/tournamentPoints';
+import { getMatchPoints, type MatchFormat } from '../lib/matchScoring';
+import BracketView from '../components/BracketView';
 
 interface TournamentDetailProps {
   tournamentId: string;
@@ -29,6 +31,10 @@ interface MatchWithPlayers extends Match {
   duels: MatchDuel[];
 }
 
+function toMatchFormat(tournamentFormat: Tournament['format']): MatchFormat {
+  return tournamentFormat === 'best-of-3' ? 'best-of-3' : 'best-of-1';
+}
+
 export default function TournamentDetail({ tournamentId, onBack, onNavigatePlayer }: TournamentDetailProps) {
   const { canEdit } = useAuth();
   const [tournament, setTournament] = useState<Tournament | null>(null);
@@ -36,7 +42,7 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   const [matches, setMatches] = useState<MatchWithPlayers[]>([]);
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'participants' | 'matches' | 'standings'>('participants');
+  const [tab, setTab] = useState<'participants' | 'matches' | 'bracket' | 'standings'>('participants');
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
   const [selectedDeckId, setSelectedDeckId] = useState('');
@@ -138,6 +144,11 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   async function startTournament() {
     if (!tournament) return;
     await supabase.from('tournaments').update({ status: 'active' }).eq('id', tournament.id);
+    if (tournament.competition_mode === 'elimination') {
+      setTab('bracket');
+      load();
+      return;
+    }
     await generateNextRound(true);
   }
 
@@ -208,21 +219,25 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
 
     for (const [a, b] of pairings) {
       if (b === '__bye__') {
-        // Give bye player 3 points automatically
+        // Give bye player points automatically (counts as a win)
         const part = participants.find(p => p.player_id === a);
         if (part) {
+          const format = toMatchFormat(currentTournament.format);
+          const byePoints = format === 'best-of-3' ? getMatchPoints(format, 2, 0) : getMatchPoints(format, 1, 0);
           await supabase.from('tournament_participants').update({
-            points_earned: part.points_earned + 3,
+            points_earned: part.points_earned + byePoints,
             wins: part.wins + 1,
           }).eq('id', part.id);
           await supabase.from('players').update({
-            total_points: part.player.total_points + 3,
+            total_points: part.player.total_points + byePoints,
+            local_points: (part.player.local_points ?? 0) + byePoints,
           }).eq('id', a);
           await supabase.from('point_transactions').insert({
             player_id: a,
             tournament_id: tournament.id,
-            points: 3,
+            points: byePoints,
             reason: `${t.tournaments.byePoints} ${nextRound}`,
+            source_type: 'local_tournament',
           });
         }
         continue;
@@ -281,15 +296,18 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
 
   async function recordMatchResult(match: MatchWithPlayers) {
     if (!tournament) return;
+    const currentTournament = tournament;
 
     const isCorrection = match.status === 'completed';
     if (isCorrection) {
       await revertMatchPoints(match.id, tournament.id);
     }
 
-    let activeParticipants = isCorrection ? await fetchParticipantsFresh() : participants;
+    const activeParticipants = isCorrection ? await fetchParticipantsFresh() : participants;
 
     let winner: 'a' | 'b' | 'tie';
+    let winnerGames: number | null = null;
+    let loserGames: number | null = null;
 
     if (tournament.format === 'best-of-3') {
       // Count duel wins
@@ -298,6 +316,14 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
       if (aWins >= 2) winner = 'a';
       else if (bWins >= 2) winner = 'b';
       else winner = 'tie';
+
+      if (winner === 'a') {
+        winnerGames = aWins;
+        loserGames = bWins;
+      } else if (winner === 'b') {
+        winnerGames = bWins;
+        loserGames = aWins;
+      }
     } else {
       winner = duelResults[1] ?? 'tie';
     }
@@ -316,6 +342,8 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
     // Update match
     await supabase.from('matches').update({
       winner_side: winner,
+      winner_games: winnerGames,
+      loser_games: loserGames,
       status: 'completed',
     }).eq('id', match.id);
 
@@ -336,10 +364,13 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
         };
         await supabase.from('tournament_participants').update(updates).eq('id', part.id);
         const playerData = part.player;
-        await supabase.from('players').update({ total_points: Math.max(0, playerData.total_points + pts) }).eq('id', pid);
+        await supabase.from('players').update({
+          total_points: Math.max(0, playerData.total_points + pts),
+          local_points: Math.max(0, (playerData.local_points ?? 0) + pts),
+        }).eq('id', pid);
         await supabase.from('point_transactions').insert({
           player_id: pid,
-          tournament_id: tournament.id,
+          tournament_id: currentTournament.id,
           match_id: match.id,
           points: pts,
           reason: outcome === 'win'
@@ -347,19 +378,27 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
             : outcome === 'tie'
               ? t.pointReason.tie(match.round)
               : t.pointReason.loss(match.round),
+          source_type: 'local_tournament',
         });
       }
     }
 
+    const format = toMatchFormat(currentTournament.format);
+
     if (winner === 'a') {
-      await awardPoints(aPlayers, 3, 'win');
-      await awardPoints(bPlayers, 0, 'loss');
+      const aWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'a').length : 1;
+      const bWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'b').length : 0;
+      await awardPoints(aPlayers, getMatchPoints(format, aWins, bWins), 'win');
+      await awardPoints(bPlayers, getMatchPoints(format, bWins, aWins), 'loss');
     } else if (winner === 'b') {
-      await awardPoints(bPlayers, 3, 'win');
-      await awardPoints(aPlayers, 0, 'loss');
+      const aWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'a').length : 0;
+      const bWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'b').length : 1;
+      await awardPoints(bPlayers, getMatchPoints(format, bWins, aWins), 'win');
+      await awardPoints(aPlayers, getMatchPoints(format, aWins, bWins), 'loss');
     } else {
-      await awardPoints(aPlayers, 1, 'tie');
-      await awardPoints(bPlayers, 1, 'tie');
+      // tie in local tournaments: 0 points to both
+      await awardPoints(aPlayers, 0, 'tie');
+      await awardPoints(bPlayers, 0, 'tie');
     }
 
     setRecordingMatch(null);
@@ -394,9 +433,9 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
     return acc;
   }, {});
 
-  const allCurrentRoundComplete =
-    tournament?.current_round > 0 &&
-    (roundGroups[tournament.current_round] ?? []).every(m => m.status === 'completed');
+  const allCurrentRoundComplete = tournament
+    ? tournament.current_round > 0 && (roundGroups[tournament.current_round] ?? []).every(m => m.status === 'completed')
+    : false;
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-[60vh]">
@@ -509,7 +548,10 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
 
       {/* Tabs */}
       <div className="flex gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
-        {(['participants', 'matches', 'standings'] as const).map(tabKey => (
+        {(tournament.competition_mode === 'elimination'
+          ? (['participants', 'bracket', 'standings'] as const)
+          : (['participants', 'matches', 'standings'] as const)
+        ).map(tabKey => (
           <button
             key={tabKey}
             onClick={() => setTab(tabKey)}
@@ -675,6 +717,16 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
         </div>
       )}
 
+      {/* Bracket tab (eliminación directa) */}
+      {tab === 'bracket' && (
+        <BracketView
+          tournamentId={tournament.id}
+          format={tournament.format}
+          canEdit={canEdit}
+          participants={participants}
+        />
+      )}
+
       {/* Standings tab */}
       {tab === 'standings' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
@@ -694,7 +746,11 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
               </thead>
               <tbody className="divide-y divide-gray-800">
                 {[...participants]
-                  .sort((a, b) => b.points_earned - a.points_earned || b.wins - a.wins)
+                  .sort((a, b) => {
+                    if (b.points_earned !== a.points_earned) return b.points_earned - a.points_earned;
+                    if (a.losses !== b.losses) return a.losses - b.losses;
+                    return b.wins - a.wins;
+                  })
                   .map((p, i) => (
                     <tr key={p.id} className="hover:bg-gray-800/40 cursor-pointer transition-colors" onClick={() => onNavigatePlayer(p.player_id)}>
                       <td className="px-6 py-4 text-gray-500 text-sm font-medium">{i + 1}</td>

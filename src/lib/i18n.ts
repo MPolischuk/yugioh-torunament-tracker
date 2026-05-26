@@ -8,6 +8,7 @@ export const t = {
     dashboard: 'Inicio',
     players: 'Duelistas',
     tournaments: 'Torneos',
+    leagues: 'Liga',
     rankings: 'Clasificación',
     admin: 'Admin',
     signOut: 'Salir',
@@ -34,6 +35,7 @@ export const t = {
     nameRequired: 'Nombre *',
     dateRequired: 'Fecha *',
     format: 'Formato',
+    mode: 'Modo',
     points: 'Puntos',
     wins: 'Victorias',
     losses: 'Derrotas',
@@ -66,10 +68,10 @@ export const t = {
     title: 'Centro de torneos',
     subtitle: 'Puntos locales de Yu-Gi-Oh',
     description:
-      'Consulta clasificaciones, gestiona torneos y registra resultados. Ganar un duelo suma',
+      'Consulta clasificaciones, gestiona torneos y registra resultados.',
     descriptionTie: 'empatar suma',
-    pointsWin: '3 puntos',
-    pointsTie: '1 punto',
+    pointsWin: '1 punto',
+    pointsTie: '0 puntos',
     statTotalDuelists: 'Duelistas totales',
     statTournaments: 'Torneos',
     statActiveTournaments: 'Torneos activos',
@@ -148,6 +150,10 @@ export const t = {
     sideAWins: 'Gana lado A',
     sideBWins: 'Gana lado B',
     byePoints: 'Pase automático - Ronda',
+    competitionMode: {
+      rounds: 'Por rondas',
+      elimination: 'Eliminación directa',
+    } as Record<string, string>,
     correctResult: 'Corregir',
     correctingResult: 'Corregir resultado',
     correctingHint: 'El resultado anterior se revertirá al guardar.',
@@ -193,6 +199,7 @@ export const t = {
   tournamentTab: {
     participants: 'Participantes',
     matches: 'Duelos',
+    bracket: 'Bracket',
     standings: 'Tabla',
   } as Record<string, string>,
 
