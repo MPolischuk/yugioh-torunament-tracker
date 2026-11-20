@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, X, Check, CalendarDays } from 'lucide-react';
+import { getLeague, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { League, Season } from '../lib/database.types';
@@ -12,7 +13,8 @@ interface LeagueDetailProps {
 }
 
 export default function LeagueDetail({ leagueId, onBack, onNavigateSeason }: LeagueDetailProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [league, setLeague] = useState<League | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,13 +30,16 @@ export default function LeagueDetail({ leagueId, onBack, onNavigateSeason }: Lea
 
   async function load() {
     setLoading(true);
-    const [leagueRes, seasonsRes] = await Promise.all([
-      supabase.from('leagues').select('*').eq('id', leagueId).maybeSingle(),
-      supabase.from('seasons').select('*').eq('league_id', leagueId).order('season_number', { ascending: false }),
-    ]);
-    setLeague((leagueRes.data as League) ?? null);
-    setSeasons((seasonsRes.data ?? []) as Season[]);
-    setLoading(false);
+    try {
+      const detail = await getLeague(leagueId);
+      setLeague(detail.league);
+      setSeasons(detail.seasons);
+    } catch {
+      setLeague(null);
+      setSeasons([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleCreateSeason() {

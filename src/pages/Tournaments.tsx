@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Swords, Plus, X, Check, Clock, Play, Trophy, ChevronRight } from 'lucide-react';
+import { getTournaments, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, TournamentFormat } from '../lib/database.types';
@@ -11,7 +12,8 @@ interface TournamentsProps {
 }
 
 export default function Tournaments({ onNavigate }: TournamentsProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -27,9 +29,13 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const { data } = await supabase.from('tournaments').select('*').order('event_date', { ascending: false });
-    setTournaments(data ?? []);
-    setLoading(false);
+    try {
+      setTournaments(await getTournaments());
+    } catch {
+      setTournaments([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleCreate() {

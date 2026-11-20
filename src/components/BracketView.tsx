@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { getTournament } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import type { BracketMatch, Player, TournamentParticipant } from '../lib/database.types';
 import { getMatchPoints } from '../lib/matchScoring';
@@ -31,14 +32,14 @@ export default function BracketView(props: {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
-      .from('bracket_matches')
-      .select('*')
-      .eq('tournament_id', props.tournamentId)
-      .order('round', { ascending: false })
-      .order('position', { ascending: true });
-    setMatches((data ?? []) as BracketMatch[]);
-    setLoading(false);
+    try {
+      const detail = await getTournament(props.tournamentId);
+      setMatches(detail.bracket);
+    } catch {
+      setMatches([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function createIfNeeded() {

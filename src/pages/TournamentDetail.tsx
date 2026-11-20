@@ -3,6 +3,7 @@ import {
   ArrowLeft, Users, Swords, Plus, X, Check, Shuffle, Trophy,
   Star, Play, AlertCircle, Trash2, Pencil
 } from 'lucide-react';
+import { getPlayers, getTournament, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, Player, TournamentParticipant, Match, MatchDuel, Deck } from '../lib/database.types';
@@ -36,7 +37,8 @@ function toMatchFormat(tournamentFormat: Tournament['format']): MatchFormat {
 }
 
 export default function TournamentDetail({ tournamentId, onBack, onNavigatePlayer }: TournamentDetailProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [participants, setParticipants] = useState<ParticipantWithPlayer[]>([]);
   const [matches, setMatches] = useState<MatchWithPlayers[]>([]);
@@ -55,63 +57,39 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   const [correctingMatchId, setCorrectingMatchId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [tRes, pRes, mRes, allPRes] = await Promise.all([
-      supabase.from('tournaments').select('*').eq('id', tournamentId).maybeSingle(),
-      supabase.from('tournament_participants')
-        .select('*, player:players(*), deck:decks(*)')
-        .eq('tournament_id', tournamentId),
-      supabase.from('matches')
-        .select('*')
-        .eq('tournament_id', tournamentId)
-        .order('round', { ascending: true }),
-      supabase.from('players').select('*').order('name'),
-    ]);
+    try {
+      const [detail, players] = await Promise.all([
+        getTournament(tournamentId),
+        getPlayers(),
+      ]);
+      setTournament(detail.tournament);
+      setParticipants(detail.participants);
+      setAllPlayers([...players].sort((a, b) => a.name.localeCompare(b.name, 'es')));
 
-    setTournament(tRes.data);
-    setParticipants((pRes.data ?? []) as ParticipantWithPlayer[]);
-    setAllPlayers(allPRes.data ?? []);
-
-    // Load duels for each match
-    const matchList = mRes.data ?? [];
-    if (matchList.length > 0) {
-      const { data: duels } = await supabase
-        .from('match_duels')
-        .select('*')
-        .in('match_id', matchList.map(m => m.id));
-
-      const playerIds = new Set<string>();
-      matchList.forEach(m => {
-        playerIds.add(m.team_a_player1);
-        playerIds.add(m.team_b_player1);
-        if (m.team_a_player2) playerIds.add(m.team_a_player2);
-        if (m.team_b_player2) playerIds.add(m.team_b_player2);
-      });
-
-      const { data: matchPlayers } = await supabase
-        .from('players')
-        .select('*')
-        .in('id', Array.from(playerIds));
-
-      const playerMap = new Map((matchPlayers ?? []).map(p => [p.id, p]));
+      const playerMap = new Map(detail.players.map(player => [player.id, player]));
       const duelMap = new Map<string, MatchDuel[]>();
-      (duels ?? []).forEach(d => {
-        if (!duelMap.has(d.match_id)) duelMap.set(d.match_id, []);
-        duelMap.get(d.match_id)!.push(d);
+      detail.duels.forEach(duel => {
+        const list = duelMap.get(duel.match_id) ?? [];
+        list.push(duel);
+        duelMap.set(duel.match_id, list);
       });
 
-      setMatches(matchList.map(m => ({
-        ...m,
-        player_a1: playerMap.get(m.team_a_player1)!,
-        player_a2: m.team_a_player2 ? playerMap.get(m.team_a_player2) ?? null : null,
-        player_b1: playerMap.get(m.team_b_player1)!,
-        player_b2: m.team_b_player2 ? playerMap.get(m.team_b_player2) ?? null : null,
-        duels: (duelMap.get(m.id) ?? []).sort((a, b) => a.duel_number - b.duel_number),
+      setMatches(detail.matches.map(match => ({
+        ...match,
+        player_a1: playerMap.get(match.team_a_player1)!,
+        player_a2: match.team_a_player2 ? playerMap.get(match.team_a_player2) ?? null : null,
+        player_b1: playerMap.get(match.team_b_player1)!,
+        player_b2: match.team_b_player2 ? playerMap.get(match.team_b_player2) ?? null : null,
+        duels: (duelMap.get(match.id) ?? []).sort((a, b) => a.duel_number - b.duel_number),
       })));
-    } else {
+    } catch {
+      setTournament(null);
+      setParticipants([]);
       setMatches([]);
+      setAllPlayers([]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }, [tournamentId]);
 
   useEffect(() => { load(); }, [load]);

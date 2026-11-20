@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Users, Star, Plus, Trash2, X, Check, CreditCard as Edit2, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { getPlayer, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player, Deck, CardEntry, TournamentParticipant, Tournament, PointTransaction } from '../lib/database.types';
@@ -14,7 +15,8 @@ interface PlayerProfileProps {
 type CardType = 'main' | 'extra' | 'side';
 
 export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [player, setPlayer] = useState<Player | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [history, setHistory] = useState<(TournamentParticipant & { tournament: Tournament })[]>([]);
@@ -39,18 +41,20 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
   }, [playerId]);
 
   async function load() {
-    const [playerRes, decksRes, participantsRes, txRes] = await Promise.all([
-      supabase.from('players').select('*').eq('id', playerId).maybeSingle(),
-      supabase.from('decks').select('*').eq('player_id', playerId).order('created_at', { ascending: false }),
-      supabase.from('tournament_participants').select('*, tournament:tournaments(*)').eq('player_id', playerId),
-      supabase.from('point_transactions').select('*').eq('player_id', playerId).order('created_at', { ascending: false }).limit(20),
-    ]);
-
-    setPlayer(playerRes.data);
-    setDecks(decksRes.data ?? []);
-    setHistory((participantsRes.data ?? []) as (TournamentParticipant & { tournament: Tournament })[]);
-    setTransactions(txRes.data ?? []);
-    setLoading(false);
+    try {
+      const detail = await getPlayer(playerId);
+      setPlayer(detail.player);
+      setDecks(detail.decks);
+      setHistory(detail.participations);
+      setTransactions(detail.transactions);
+    } catch {
+      setPlayer(null);
+      setDecks([]);
+      setHistory([]);
+      setTransactions([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function saveName() {

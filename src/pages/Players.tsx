@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Users, Plus, Search, Star, CreditCard as Edit2, Trash2, X, Check } from 'lucide-react';
+import { getPlayers, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player } from '../lib/database.types';
@@ -10,7 +11,8 @@ interface PlayersProps {
 }
 
 export default function Players({ onNavigate }: PlayersProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [players, setPlayers] = useState<Player[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -24,9 +26,13 @@ export default function Players({ onNavigate }: PlayersProps) {
   }, []);
 
   async function load() {
-    const { data } = await supabase.from('players').select('*').order('total_points', { ascending: false });
-    setPlayers(data ?? []);
-    setLoading(false);
+    try {
+      setPlayers(await getPlayers());
+    } catch {
+      setPlayers([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleCreate() {

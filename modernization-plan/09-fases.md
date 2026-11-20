@@ -35,6 +35,8 @@ Salida: en local, un login correcto pone `canEdit` y un login malo no.
 
 ## Fase 3. Lecturas
 
+Estado: completada el 20 de noviembre de 2026.
+
 Documento: [04-api-y-transacciones.md](04-api-y-transacciones.md), sección de lecturas.
 
 - Endpoints de players, torneos, ligas, temporadas y dashboard.

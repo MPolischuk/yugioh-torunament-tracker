@@ -13,7 +13,8 @@
         "preview": "vite preview",
         "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
         "db:migrate": "node --experimental-strip-types server/migrate.ts",
-        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts"
+        "db:seed": "node --experimental-strip-types server/seed.ts",
+        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts server/reads.test.ts"
     },
     "dependencies": {
         "@hono/node-server": "^2.1.11",

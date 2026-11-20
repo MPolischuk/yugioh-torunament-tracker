@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trophy, Swords, Users, TrendingUp, Star, Award } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { getDashboard } from '../lib/api';
 import type { Player, Tournament } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
 import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
@@ -22,30 +22,24 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
   useEffect(() => {
     async function load() {
-      const [playersRes, tournamentsRes, statsRes, bestGlobalRes, bestLocalRes, bestLeagueRes] = await Promise.all([
-        supabase.from('players').select('*').order('total_points', { ascending: false }).limit(5),
-        supabase.from('tournaments').select('*').order('event_date', { ascending: false }).limit(5),
-        supabase.from('players').select('id', { count: 'exact', head: true }),
-        supabase.from('players').select('*').order('total_points', { ascending: false }).limit(1).maybeSingle(),
-        supabase.from('players').select('*').order('local_points', { ascending: false }).limit(1).maybeSingle(),
-        supabase.from('players').select('*').order('league_points', { ascending: false }).limit(1).maybeSingle(),
-      ]);
-
-      if (playersRes.data) setTopPlayers(playersRes.data);
-      if (tournamentsRes.data) setRecentTournaments(tournamentsRes.data);
-      setBest({
-        global: (bestGlobalRes.data as Player) ?? null,
-        local: (bestLocalRes.data as Player) ?? null,
-        league: (bestLeagueRes.data as Player) ?? null,
-      });
-
-      const activeTournaments = tournamentsRes.data?.filter(tor => tor.status === 'active').length ?? 0;
-      setStats({
-        players: statsRes.count ?? 0,
-        tournaments: tournamentsRes.data?.length ?? 0,
-        activeTournaments,
-      });
-      setLoading(false);
+      try {
+        const data = await getDashboard();
+        setTopPlayers(data.top_players);
+        setRecentTournaments(data.recent_tournaments);
+        setBest(data.leaders);
+        setStats({
+          players: data.counts.players,
+          tournaments: data.counts.tournaments,
+          activeTournaments: data.counts.active_tournaments,
+        });
+      } catch {
+        setTopPlayers([]);
+        setRecentTournaments([]);
+        setBest({ global: null, local: null, league: null });
+        setStats({ players: 0, tournaments: 0, activeTournaments: 0 });
+      } finally {
+        setLoading(false);
+      }
     }
     load();
   }, []);

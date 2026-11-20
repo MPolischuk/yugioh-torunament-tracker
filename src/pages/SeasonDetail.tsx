@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, X, Check, Users, Shuffle } from 'lucide-react';
+import { getSeason, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { LeagueDuel, Player, Season, SeasonParticipant } from '../lib/database.types';
@@ -17,7 +18,8 @@ interface SeasonDetailProps {
 }
 
 export default function SeasonDetail({ seasonId, onBack, onNavigatePlayer }: SeasonDetailProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [season, setSeason] = useState<Season | null>(null);
   const [participants, setParticipants] = useState<(SeasonParticipant & { player: Player })[]>([]);
   const [duels, setDuels] = useState<LeagueDuel[]>([]);
@@ -35,18 +37,20 @@ export default function SeasonDetail({ seasonId, onBack, onNavigatePlayer }: Sea
 
   async function load() {
     setLoading(true);
-    const [seasonRes, participantsRes, duelsRes, playersRes] = await Promise.all([
-      supabase.from('seasons').select('*').eq('id', seasonId).maybeSingle(),
-      supabase.from('season_participants').select('*, player:players(*)').eq('season_id', seasonId),
-      supabase.from('league_duels').select('*').eq('season_id', seasonId).order('created_at', { ascending: false }),
-      supabase.from('players').select('*').order('name', { ascending: true }),
-    ]);
-
-    setSeason((seasonRes.data as Season) ?? null);
-    setParticipants((participantsRes.data ?? []) as (SeasonParticipant & { player: Player })[]);
-    setDuels((duelsRes.data ?? []) as LeagueDuel[]);
-    setAllPlayers((playersRes.data ?? []) as Player[]);
-    setLoading(false);
+    try {
+      const detail = await getSeason(seasonId);
+      setSeason(detail.season);
+      setParticipants(detail.participants);
+      setDuels(detail.duels);
+      setAllPlayers(detail.players);
+    } catch {
+      setSeason(null);
+      setParticipants([]);
+      setDuels([]);
+      setAllPlayers([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   const participantPlayers = useMemo(() => participants.map(p => p.player), [participants]);

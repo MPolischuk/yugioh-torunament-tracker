@@ -13,6 +13,7 @@ import {
   signSessionId,
   type AdminSession,
 } from './auth.ts';
+import { registerReads } from './reads.ts';
 
 const SESSION_COOKIE = 'session';
 const INVALID_LOGIN = 'Email o contraseña incorrectos';
@@ -159,6 +160,8 @@ export function createApp(db: Database.Database, options: AppOptions): Hono {
     applySessionCookie(c, session);
     return json(c, { email: session.email });
   });
+
+  registerReads(app, db);
 
   app.all('/api/*', (c) => json(c, { error: 'No encontrado' }, 404));
 

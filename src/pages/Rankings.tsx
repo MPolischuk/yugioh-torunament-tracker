@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trophy, Star, Users, ChevronUp, ChevronDown, Filter } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import type { Player, SeasonParticipant, TournamentParticipant } from '../lib/database.types';
+import { getRankings } from '../lib/api';
+import type { Player } from '../lib/database.types';
 import { t } from '../lib/i18n';
 import { compareByStanding } from '../lib/rankingSort';
 
@@ -30,15 +30,17 @@ export default function Rankings({ onNavigate }: RankingsProps) {
 
   useEffect(() => {
     async function load() {
-      const [playersRes, participantsRes, seasonParticipantsRes] = await Promise.all([
-        supabase.from('players').select('*'),
-        supabase.from('tournament_participants').select('*'),
-        supabase.from('season_participants').select('*'),
-      ]);
-
-      const allPlayers = playersRes.data ?? [];
-      const allParticipants = (participantsRes.data ?? []) as TournamentParticipant[];
-      const allSeasonParticipants = (seasonParticipantsRes.data ?? []) as SeasonParticipant[];
+      let allPlayers: Player[] = [];
+      let allParticipants: Awaited<ReturnType<typeof getRankings>>['tournament_participants'] = [];
+      let allSeasonParticipants: Awaited<ReturnType<typeof getRankings>>['season_participants'] = [];
+      try {
+        const rankings = await getRankings();
+        allPlayers = rankings.players;
+        allParticipants = rankings.tournament_participants;
+        allSeasonParticipants = rankings.season_participants;
+      } catch {
+        allPlayers = [];
+      }
       const ranked: PlayerRank[] = allPlayers.map(p => {
         const parts = allParticipants.filter(tp => tp.player_id === p.id);
         const sParts = allSeasonParticipants.filter(sp => sp.player_id === p.id);

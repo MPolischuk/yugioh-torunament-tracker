@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, X, Check, ChevronRight, Trophy } from 'lucide-react';
+import { getLeagues, writesEnabled } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { League } from '../lib/database.types';
@@ -10,7 +11,8 @@ interface LeaguesProps {
 }
 
 export default function Leagues({ onNavigate }: LeaguesProps) {
-  const { canEdit } = useAuth();
+  const { canEdit: isAdmin } = useAuth();
+  const canEdit = isAdmin && writesEnabled;
   const [leagues, setLeagues] = useState<League[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -21,9 +23,13 @@ export default function Leagues({ onNavigate }: LeaguesProps) {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase.from('leagues').select('*').order('created_at', { ascending: false });
-    setLeagues((data ?? []) as League[]);
-    setLoading(false);
+    try {
+      setLeagues(await getLeagues());
+    } catch {
+      setLeagues([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleCreate() {
