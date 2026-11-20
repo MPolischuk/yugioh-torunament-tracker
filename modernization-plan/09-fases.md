@@ -4,7 +4,11 @@ Cada fase termina con el criterio de salida. No se mezcla el corte (fase 7) con 
 
 El orden está armado para que la app de producción no cambie de base hasta que el verificador y un dominio de prueba hayan pasado.
 
+El estado de cada fase va en una línea `Estado:` debajo del título. Completada quiere decir que se cumplió la salida de esa sección. Las tareas de abajo siguen siendo el contrato, no un historial.
+
 ## Fase 1. Esquema SQLite
+
+Estado: completada el 20 de noviembre de 2026.
 
 Documento: [03-esquema-sqlite.md](03-esquema-sqlite.md).
 
@@ -16,12 +20,16 @@ Salida: un archivo SQLite vacío, con las 15 tablas de dominio más `admins`, ab
 
 ## Fase 2. Servidor, salud y auth
 
+Estado: completada el 20 de noviembre de 2026.
+
 Documentos: [02-arquitectura-destino.md](02-arquitectura-destino.md), [05-autenticacion.md](05-autenticacion.md).
 
 - Hono sirve `GET /api/health` y los estáticos cuando existe `dist/`.
 - Login, logout y `GET /api/auth/me` con cookie.
 - Bootstrap del admin desde variables, sin pisar un admin ya creado.
 - Decisión explícita de seguir con esta API. Si en este punto se prefiere no mantener servidor, se para y se reabre el plan B (PocketBase) antes de portar pantallas. No se hacen las dos cosas a la vez.
+
+Decisión tomada: se sigue con la API Hono. PocketBase no se implementa.
 
 Salida: en local, un login correcto pone `canEdit` y un login malo no.
 

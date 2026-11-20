@@ -5,16 +5,22 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
+        "dev:all": "node scripts/dev-all.mjs",
+        "server": "node --experimental-strip-types server/index.ts",
+        "admin:hash": "node --experimental-strip-types server/hash-password.ts",
         "build": "vite build",
         "lint": "eslint .",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
         "db:migrate": "node --experimental-strip-types server/migrate.ts",
-        "db:test": "node --experimental-strip-types --test server/schema.test.ts"
+        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts"
     },
     "dependencies": {
+        "@hono/node-server": "^2.1.11",
         "@supabase/supabase-js": "^2.57.4",
+        "bcryptjs": "^3.0.3",
         "better-sqlite3": "^13.2.0",
+        "hono": "^4.13.19",
         "lucide-react": "^0.344.0",
         "react": "^18.3.1",
         "react-dom": "^18.3.1"

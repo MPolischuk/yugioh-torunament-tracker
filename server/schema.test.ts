@@ -21,6 +21,7 @@ const DOMAIN_TABLES = [
   'point_transactions',
   'season_participants',
   'seasons',
+  'sessions',
   'tournament_participants',
   'tournaments',
 ];
@@ -59,7 +60,7 @@ function withDatabase(fn: (db: Database.Database) => void): void {
   }
 }
 
-test('crea las 16 tablas vacías, con foreign_keys, y se puede abrir dos veces', () => {
+test('crea las 17 tablas vacías, con foreign_keys, y se puede abrir dos veces', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ygo-schema-'));
   const filePath = path.join(dir, 'ygo.sqlite');
   try {
@@ -101,7 +102,7 @@ test('crea las 16 tablas vacías, con foreign_keys, y se puede abrir dos veces',
     assert.equal(db.pragma('busy_timeout', { simple: true }), 5000);
 
     const migrations = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number };
-    assert.equal(migrations.n, 1);
+    assert.equal(migrations.n, 2);
 
     let rows = 0;
     for (const table of DOMAIN_TABLES) {
