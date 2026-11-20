@@ -14,7 +14,10 @@
         "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
         "db:migrate": "node --experimental-strip-types server/migrate.ts",
         "db:seed": "node --experimental-strip-types server/seed.ts",
-        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts server/reads.test.ts server/writes.test.ts"
+        "db:export": "node --experimental-strip-types server/export-data.ts",
+        "db:import": "node --experimental-strip-types server/import-data.ts",
+        "db:verify": "node --experimental-strip-types server/verify-data.ts",
+        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts server/reads.test.ts server/writes.test.ts server/transfer.test.ts"
     },
     "dependencies": {
         "@hono/node-server": "^2.1.11",

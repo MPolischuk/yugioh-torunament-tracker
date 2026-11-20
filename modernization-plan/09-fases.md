@@ -65,6 +65,8 @@ Los datos de prueba de esta fase no se cargan en el sqlite que va al corte.
 
 ## Fase 5. Import y verificador
 
+Estado: completada el 20 de noviembre de 2026.
+
 Documento: [06-migracion-de-datos.md](06-migracion-de-datos.md).
 
 - Export JSON o SQL a `data/export/`, carpeta en `.gitignore`.

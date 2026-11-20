@@ -27,3 +27,4 @@ dist-ssr
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+data/export/
