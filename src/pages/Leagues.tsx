@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, X, Check, ChevronRight, Trophy } from 'lucide-react';
-import { getLeagues, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { createLeague, getLeagues } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { League } from '../lib/database.types';
 import { t } from '../lib/i18n';
@@ -11,8 +10,7 @@ interface LeaguesProps {
 }
 
 export default function Leagues({ onNavigate }: LeaguesProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [leagues, setLeagues] = useState<League[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -35,15 +33,17 @@ export default function Leagues({ onNavigate }: LeaguesProps) {
   async function handleCreate() {
     if (!form.name.trim()) return;
     setSaving(true);
-    await supabase.from('leagues').insert({
-      name: form.name.trim(),
-      description: form.description.trim() || null,
-      status: 'active',
-    });
-    setSaving(false);
-    setShowForm(false);
-    setForm({ name: '', description: '' });
-    load();
+    try {
+      await createLeague({
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+      });
+      setShowForm(false);
+      setForm({ name: '', description: '' });
+      await load();
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) return (

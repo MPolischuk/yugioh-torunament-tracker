@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, X, Check, CalendarDays } from 'lucide-react';
-import { getLeague, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { createSeason, getLeague } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { League, Season } from '../lib/database.types';
 import { t } from '../lib/i18n';
@@ -13,8 +12,7 @@ interface LeagueDetailProps {
 }
 
 export default function LeagueDetail({ leagueId, onBack, onNavigateSeason }: LeagueDetailProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [league, setLeague] = useState<League | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,18 +42,19 @@ export default function LeagueDetail({ leagueId, onBack, onNavigateSeason }: Lea
 
   async function handleCreateSeason() {
     setSaving(true);
-    await supabase.from('seasons').insert({
-      league_id: leagueId,
-      season_number: nextSeasonNumber,
-      name: form.name.trim() || null,
-      match_format: form.match_format,
-      status: 'in_progress',
-      started_at: new Date().toISOString().slice(0, 10),
-    });
-    setSaving(false);
-    setShowForm(false);
-    setForm({ name: '', match_format: 'best-of-1' });
-    load();
+    try {
+      await createSeason(leagueId, {
+        season_number: nextSeasonNumber,
+        name: form.name.trim() || null,
+        match_format: form.match_format,
+        started_at: new Date().toISOString().slice(0, 10),
+      });
+      setShowForm(false);
+      setForm({ name: '', match_format: 'best-of-1' });
+      await load();
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) return (

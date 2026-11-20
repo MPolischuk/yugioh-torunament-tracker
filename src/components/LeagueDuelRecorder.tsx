@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import type { LeagueDuel } from '../lib/database.types';
-import { registerLeagueDuelResult } from '../lib/leaguePoints';
+import { recordLeagueDuel } from '../lib/api';
 import type { MatchFormat } from '../lib/matchScoring';
 import { t } from '../lib/i18n';
 
@@ -10,7 +10,6 @@ export default function LeagueDuelRecorder(props: {
   playerAName: string;
   playerBName: string;
   format: MatchFormat;
-  seasonId: string;
   onCancel: () => void;
   onSuccess: () => void;
 }) {
@@ -66,15 +65,10 @@ export default function LeagueDuelRecorder(props: {
 
     setSaving(true);
     try {
-      await registerLeagueDuelResult({
-        duelId: props.duel.id,
-        seasonId: props.seasonId,
-        playerAId: props.duel.player_a_id,
-        playerBId: props.duel.player_b_id,
-        format: props.format,
-        winnerId,
-        winnerGames,
-        loserGames,
+      await recordLeagueDuel(props.duel.id, {
+        winner_id: winnerId,
+        winner_games: winnerGames,
+        loser_games: loserGames,
       });
       props.onSuccess();
     } catch (e) {

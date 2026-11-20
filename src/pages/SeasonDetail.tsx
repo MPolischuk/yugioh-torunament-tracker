@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, X, Check, Users, Shuffle } from 'lucide-react';
-import { getSeason, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { addSeasonParticipant, getSeason } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { LeagueDuel, Player, Season, SeasonParticipant } from '../lib/database.types';
 import { t } from '../lib/i18n';
@@ -18,8 +17,7 @@ interface SeasonDetailProps {
 }
 
 export default function SeasonDetail({ seasonId, onBack, onNavigatePlayer }: SeasonDetailProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [season, setSeason] = useState<Season | null>(null);
   const [participants, setParticipants] = useState<(SeasonParticipant & { player: Player })[]>([]);
   const [duels, setDuels] = useState<LeagueDuel[]>([]);
@@ -79,29 +77,14 @@ export default function SeasonDetail({ seasonId, onBack, onNavigatePlayer }: Sea
     if (!selectedPlayerId || !season) return;
 
     setSaving(true);
-
-    await supabase.from('season_participants').insert({
-      season_id: seasonId,
-      player_id: selectedPlayerId,
-      points: 0,
-      wins: 0,
-      losses: 0,
-    });
-
-    const existing = participants.map(p => p.player_id);
-    for (const otherId of existing) {
-      await supabase.from('league_duels').insert({
-        season_id: seasonId,
-        player_a_id: selectedPlayerId,
-        player_b_id: otherId,
-        status: 'pending',
-      });
+    try {
+      await addSeasonParticipant(seasonId, selectedPlayerId);
+      setShowAdd(false);
+      setSelectedPlayerId('');
+      await load();
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
-    setShowAdd(false);
-    setSelectedPlayerId('');
-    void load();
   }
 
   if (loading) {
@@ -255,7 +238,6 @@ export default function SeasonDetail({ seasonId, onBack, onNavigatePlayer }: Sea
             duels={duels}
             playersById={playersById}
             format={matchFormat}
-            seasonId={seasonId}
             canEdit={canEdit && seasonActive}
             recordingDuelId={recordingDuelId}
             onStartRecord={id => setRecordingDuelId(id)}

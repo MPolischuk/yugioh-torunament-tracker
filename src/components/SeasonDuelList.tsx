@@ -11,7 +11,6 @@ export default function SeasonDuelList(props: {
   duels: LeagueDuel[];
   playersById: Map<string, Player>;
   format: MatchFormat;
-  seasonId: string;
   canEdit: boolean;
   recordingDuelId: string | null;
   onStartRecord: (duelId: string) => void;
@@ -146,7 +145,6 @@ export default function SeasonDuelList(props: {
                     playerAName={nameA}
                     playerBName={nameB}
                     format={props.format}
-                    seasonId={props.seasonId}
                     onCancel={props.onCancelRecord}
                     onSuccess={props.onRecorded}
                   />

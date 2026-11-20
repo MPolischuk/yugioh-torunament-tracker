@@ -49,6 +49,8 @@ La fase 5 puede adelantarse y correr sobre el esquema de la fase 1, para que est
 
 ## Fase 4. Escrituras
 
+Estado: completada el 20 de noviembre de 2026.
+
 Documento: [04-api-y-transacciones.md](04-api-y-transacciones.md), secciones CRUD y operaciones de dominio.
 
 - Mover el cálculo de `tournamentPoints.ts`, `leaguePoints.ts` y el cierre de `BracketView` al servidor, sin cambiar la fórmula de `matchScoring.ts`.

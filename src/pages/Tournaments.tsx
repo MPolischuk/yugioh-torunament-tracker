@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Swords, Plus, X, Check, Clock, Play, Trophy, ChevronRight } from 'lucide-react';
-import { getTournaments, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { createTournament, getTournaments } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, TournamentFormat } from '../lib/database.types';
 import { formatEventDate, todayDateInputValue } from '../lib/dates';
@@ -12,8 +11,7 @@ interface TournamentsProps {
 }
 
 export default function Tournaments({ onNavigate }: TournamentsProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -41,16 +39,19 @@ export default function Tournaments({ onNavigate }: TournamentsProps) {
   async function handleCreate() {
     if (!form.name.trim()) return;
     setSaving(true);
-    await supabase.from('tournaments').insert({
-      name: form.name.trim(),
-      format: form.format,
-      competition_mode: form.competition_mode,
-      event_date: form.event_date,
-    });
-    setForm({ name: '', format: '1v1', competition_mode: 'rounds', event_date: todayDateInputValue() });
-    setShowForm(false);
-    setSaving(false);
-    load();
+    try {
+      await createTournament({
+        name: form.name.trim(),
+        format: form.format,
+        competition_mode: form.competition_mode,
+        event_date: form.event_date,
+      });
+      setForm({ name: '', format: '1v1', competition_mode: 'rounds', event_date: todayDateInputValue() });
+      setShowForm(false);
+      await load();
+    } finally {
+      setSaving(false);
+    }
   }
 
   const statusConfig = {

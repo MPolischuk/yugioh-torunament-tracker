@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { getTournament } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { createBracket, getTournament, recordBracketResult } from '../lib/api';
 import type { BracketMatch, Player, TournamentParticipant } from '../lib/database.types';
-import { getMatchPoints } from '../lib/matchScoring';
-import { generateBracket, getNextMatchSlot } from '../lib/bracketGenerator';
+import { generateBracket } from '../lib/bracketGenerator';
 
 function groupByRound(matches: BracketMatch[]) {
   const map = new Map<number, BracketMatch[]>();
@@ -18,7 +16,6 @@ function groupByRound(matches: BracketMatch[]) {
 
 export default function BracketView(props: {
   tournamentId: string;
-  format: '1v1' | 'best-of-3' | '2v2';
   canEdit: boolean;
   participants: (TournamentParticipant & { player: Player })[];
 }) {
@@ -52,110 +49,17 @@ export default function BracketView(props: {
       .map(p => p.player_id);
 
     const seeds = generateBracket(seeded);
-    await supabase.from('bracket_matches').insert(
-      seeds.map(s => ({
-        tournament_id: props.tournamentId,
-        round: s.round,
-        position: s.position,
-        player_a_id: s.player_a_id,
-        player_b_id: s.player_b_id,
-        is_bye: s.is_bye,
-        status: 'pending',
-      })),
-    );
-
-    setCreating(false);
-    await load();
-
-    // auto-complete byes (advance single player)
-    const byeMatches = seeds.filter(s => s.is_bye && (s.player_a_id || s.player_b_id));
-    for (const bm of byeMatches) {
-      const winnerId = bm.player_a_id ?? bm.player_b_id!;
-      await completeMatch(winnerId, bm.round, bm.position, true);
-    }
-    await load();
-  }
-
-  async function applyPoints(winnerId: string, loserId: string | null) {
-    const format = props.format === 'best-of-3' ? 'best-of-3' : 'best-of-1';
-    const winnerPoints = format === 'best-of-3' ? getMatchPoints(format, 2, 0) : getMatchPoints(format, 1, 0);
-    const loserPoints = loserId ? (format === 'best-of-3' ? getMatchPoints(format, 0, 2) : getMatchPoints(format, 0, 1)) : 0;
-
-    const winnerPart = props.participants.find(p => p.player_id === winnerId);
-    const loserPart = loserId ? props.participants.find(p => p.player_id === loserId) : null;
-    if (!winnerPart) return;
-
-    await supabase.from('tournament_participants').update({
-      points_earned: winnerPart.points_earned + winnerPoints,
-      wins: winnerPart.wins + 1,
-    }).eq('id', winnerPart.id);
-
-    await supabase.from('players').update({
-      total_points: winnerPart.player.total_points + winnerPoints,
-      local_points: (winnerPart.player.local_points ?? 0) + winnerPoints,
-    }).eq('id', winnerId);
-
-    await supabase.from('point_transactions').insert({
-      player_id: winnerId,
-      tournament_id: props.tournamentId,
-      match_id: null,
-      points: winnerPoints,
-      reason: 'Eliminación — victoria',
-      source_type: 'local_tournament',
-    });
-
-    if (loserId && loserPart) {
-      await supabase.from('tournament_participants').update({
-        points_earned: loserPart.points_earned + loserPoints,
-        losses: loserPart.losses + 1,
-      }).eq('id', loserPart.id);
-
-      await supabase.from('players').update({
-        total_points: loserPart.player.total_points + loserPoints,
-        local_points: (loserPart.player.local_points ?? 0) + loserPoints,
-      }).eq('id', loserId);
-
-      if (loserPoints !== 0) {
-        await supabase.from('point_transactions').insert({
-          player_id: loserId,
-          tournament_id: props.tournamentId,
-          match_id: null,
-          points: loserPoints,
-          reason: 'Eliminación — derrota',
-          source_type: 'local_tournament',
-        });
-      }
+    try {
+      await createBracket(props.tournamentId, seeds);
+      await load();
+    } finally {
+      setCreating(false);
     }
   }
 
-  async function completeMatch(winnerId: string, round: number, position: number, isBye = false) {
-    const current = matches.find(m => m.round === round && m.position === position);
-    const loserId = current
-      ? (current.player_a_id === winnerId ? current.player_b_id : current.player_b_id === winnerId ? current.player_a_id : null)
-      : null;
-
-    await supabase
-      .from('bracket_matches')
-      .update({ winner_id: winnerId, status: 'completed' })
-      .eq('tournament_id', props.tournamentId)
-      .eq('round', round)
-      .eq('position', position);
-
-    if (!isBye) {
-      await applyPoints(winnerId, loserId);
-    }
-
-    // advance
-    const next = getNextMatchSlot(round, position);
-    if (next.round >= 1) {
-      const patch: Partial<BracketMatch> = next.side === 'a' ? { player_a_id: winnerId } : { player_b_id: winnerId };
-      await supabase
-        .from('bracket_matches')
-        .update(patch)
-        .eq('tournament_id', props.tournamentId)
-        .eq('round', next.round)
-        .eq('position', next.position);
-    }
+  async function completeMatch(matchId: string, winnerId: string) {
+    await recordBracketResult(matchId, winnerId);
+    await load();
   }
 
   if (loading) return (
@@ -206,7 +110,7 @@ export default function BracketView(props: {
                             <div className="flex gap-2">
                               {m.player_a_id && (
                                 <button
-                                  onClick={async () => { await completeMatch(m.player_a_id!, m.round, m.position); await load(); }}
+                                  onClick={() => { void completeMatch(m.id, m.player_a_id!); }}
                                   className="text-xs px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20"
                                 >
                                   Gana A
@@ -214,7 +118,7 @@ export default function BracketView(props: {
                               )}
                               {m.player_b_id && (
                                 <button
-                                  onClick={async () => { await completeMatch(m.player_b_id!, m.round, m.position); await load(); }}
+                                  onClick={() => { void completeMatch(m.id, m.player_b_id!); }}
                                   className="text-xs px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20"
                                 >
                                   Gana B

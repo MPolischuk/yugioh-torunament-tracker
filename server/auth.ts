@@ -2,6 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { compare, hash } from 'bcryptjs';
 import type Database from 'better-sqlite3';
 
+export const SESSION_COOKIE = 'session';
+
 const BCRYPT_COST_12 = /^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 

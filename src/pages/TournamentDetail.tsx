@@ -3,14 +3,22 @@ import {
   ArrowLeft, Users, Swords, Plus, X, Check, Shuffle, Trophy,
   Star, Play, AlertCircle, Trash2, Pencil
 } from 'lucide-react';
-import { getPlayers, getTournament, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import {
+  addTournamentParticipant,
+  deleteTournament as removeTournament,
+  finishTournament,
+  getPlayer,
+  getPlayers,
+  getTournament,
+  openTournamentRound,
+  recordMatchResult as saveMatchResult,
+  removeTournamentParticipant,
+  updateTournament,
+} from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { Tournament, Player, TournamentParticipant, Match, MatchDuel, Deck } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
 import { t, tournamentFormatLabel, tournamentStatusLabel } from '../lib/i18n';
-import { revertMatchPoints, revertTournamentPoints } from '../lib/tournamentPoints';
-import { getMatchPoints, type MatchFormat } from '../lib/matchScoring';
 import BracketView from '../components/BracketView';
 
 interface TournamentDetailProps {
@@ -32,13 +40,8 @@ interface MatchWithPlayers extends Match {
   duels: MatchDuel[];
 }
 
-function toMatchFormat(tournamentFormat: Tournament['format']): MatchFormat {
-  return tournamentFormat === 'best-of-3' ? 'best-of-3' : 'best-of-1';
-}
-
 export default function TournamentDetail({ tournamentId, onBack, onNavigatePlayer }: TournamentDetailProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [participants, setParticipants] = useState<ParticipantWithPlayer[]>([]);
   const [matches, setMatches] = useState<MatchWithPlayers[]>([]);
@@ -95,15 +98,18 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   useEffect(() => { load(); }, [load]);
 
   async function loadPlayerDecks(pid: string) {
-    const { data } = await supabase.from('decks').select('*').eq('player_id', pid);
-    setPlayerDecks(data ?? []);
+    try {
+      const detail = await getPlayer(pid);
+      setPlayerDecks(detail.decks);
+    } catch {
+      setPlayerDecks([]);
+    }
     setSelectedDeckId('');
   }
 
   async function addParticipant() {
     if (!selectedPlayerId || !tournament) return;
-    await supabase.from('tournament_participants').insert({
-      tournament_id: tournament.id,
+    await addTournamentParticipant(tournament.id, {
       player_id: selectedPlayerId,
       deck_id: selectedDeckId || null,
     });
@@ -115,19 +121,20 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   }
 
   async function removeParticipant(participantId: string) {
-    await supabase.from('tournament_participants').delete().eq('id', participantId);
+    if (!tournament) return;
+    await removeTournamentParticipant(tournament.id, participantId);
     load();
   }
 
   async function startTournament() {
     if (!tournament) return;
-    await supabase.from('tournaments').update({ status: 'active' }).eq('id', tournament.id);
     if (tournament.competition_mode === 'elimination') {
+      await updateTournament(tournament.id, { status: 'active' });
       setTab('bracket');
       load();
       return;
     }
-    await generateNextRound(true);
+    await generateNextRound();
   }
 
   // Smart matchmaking: pair players by consecutive wins / performance
@@ -187,63 +194,20 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
     return pairings;
   }
 
-  async function generateNextRound(isStart = false) {
+  async function generateNextRound() {
     if (!tournament) return;
     setGenerating(true);
-
-    const currentTournament = isStart ? { ...tournament, status: 'active' as const, current_round: 0 } : tournament;
-    const nextRound = currentTournament.current_round + 1;
-    const pairings = smartPairings(participants, matches);
-
-    for (const [a, b] of pairings) {
-      if (b === '__bye__') {
-        // Give bye player points automatically (counts as a win)
-        const part = participants.find(p => p.player_id === a);
-        if (part) {
-          const format = toMatchFormat(currentTournament.format);
-          const byePoints = format === 'best-of-3' ? getMatchPoints(format, 2, 0) : getMatchPoints(format, 1, 0);
-          await supabase.from('tournament_participants').update({
-            points_earned: part.points_earned + byePoints,
-            wins: part.wins + 1,
-          }).eq('id', part.id);
-          await supabase.from('players').update({
-            total_points: part.player.total_points + byePoints,
-            local_points: (part.player.local_points ?? 0) + byePoints,
-          }).eq('id', a);
-          await supabase.from('point_transactions').insert({
-            player_id: a,
-            tournament_id: tournament.id,
-            points: byePoints,
-            reason: `${t.tournaments.byePoints} ${nextRound}`,
-            source_type: 'local_tournament',
-          });
-        }
-        continue;
-      }
-      await supabase.from('matches').insert({
-        tournament_id: tournament.id,
-        round: nextRound,
-        team_a_player1: a,
-        team_b_player1: b,
-      });
+    try {
+      const pairings = smartPairings(participants, matches).map(([playerA, playerB]) => ({
+        player_a_id: playerA,
+        player_b_id: playerB === '__bye__' ? null : playerB,
+      }));
+      await openTournamentRound(tournament.id, pairings);
+      setTab('matches');
+      await load();
+    } finally {
+      setGenerating(false);
     }
-
-    await supabase.from('tournaments').update({
-      current_round: nextRound,
-      status: 'active',
-    }).eq('id', tournament.id);
-
-    setGenerating(false);
-    setTab('matches');
-    load();
-  }
-
-  async function fetchParticipantsFresh() {
-    const { data } = await supabase
-      .from('tournament_participants')
-      .select('*, player:players(*), deck:decks(*)')
-      .eq('tournament_id', tournamentId);
-    return (data ?? []) as ParticipantWithPlayer[];
   }
 
   function startRecordMatch(matchId: string) {
@@ -273,112 +237,11 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   }
 
   async function recordMatchResult(match: MatchWithPlayers) {
-    if (!tournament) return;
-    const currentTournament = tournament;
-
-    const isCorrection = match.status === 'completed';
-    if (isCorrection) {
-      await revertMatchPoints(match.id, tournament.id);
-    }
-
-    const activeParticipants = isCorrection ? await fetchParticipantsFresh() : participants;
-
-    let winner: 'a' | 'b' | 'tie';
-    let winnerGames: number | null = null;
-    let loserGames: number | null = null;
-
-    if (tournament.format === 'best-of-3') {
-      // Count duel wins
-      const aWins = Object.values(duelResults).filter(v => v === 'a').length;
-      const bWins = Object.values(duelResults).filter(v => v === 'b').length;
-      if (aWins >= 2) winner = 'a';
-      else if (bWins >= 2) winner = 'b';
-      else winner = 'tie';
-
-      if (winner === 'a') {
-        winnerGames = aWins;
-        loserGames = bWins;
-      } else if (winner === 'b') {
-        winnerGames = bWins;
-        loserGames = aWins;
-      }
-    } else {
-      winner = duelResults[1] ?? 'tie';
-    }
-
-    // Save duel results
-    if (tournament.format === 'best-of-3') {
-      for (const [duelNum, result] of Object.entries(duelResults)) {
-        await supabase.from('match_duels').insert({
-          match_id: match.id,
-          duel_number: parseInt(duelNum),
-          winner_side: result,
-        });
-      }
-    }
-
-    // Update match
-    await supabase.from('matches').update({
-      winner_side: winner,
-      winner_games: winnerGames,
-      loser_games: loserGames,
-      status: 'completed',
-    }).eq('id', match.id);
-
-    // Award points
-    const is2v2 = tournament.format === '2v2';
-    const aPlayers = [match.team_a_player1, ...(is2v2 && match.player_a2 ? [match.team_a_player2!] : [])];
-    const bPlayers = [match.team_b_player1, ...(is2v2 && match.player_b2 ? [match.team_b_player2!] : [])];
-
-    async function awardPoints(playerIds: string[], pts: number, outcome: 'win' | 'loss' | 'tie') {
-      for (const pid of playerIds) {
-        const part = activeParticipants.find(p => p.player_id === pid);
-        if (!part) continue;
-        const updates: Partial<TournamentParticipant> = {
-          points_earned: part.points_earned + pts,
-          wins: outcome === 'win' ? part.wins + 1 : part.wins,
-          losses: outcome === 'loss' ? part.losses + 1 : part.losses,
-          ties: outcome === 'tie' ? part.ties + 1 : part.ties,
-        };
-        await supabase.from('tournament_participants').update(updates).eq('id', part.id);
-        const playerData = part.player;
-        await supabase.from('players').update({
-          total_points: Math.max(0, playerData.total_points + pts),
-          local_points: Math.max(0, (playerData.local_points ?? 0) + pts),
-        }).eq('id', pid);
-        await supabase.from('point_transactions').insert({
-          player_id: pid,
-          tournament_id: currentTournament.id,
-          match_id: match.id,
-          points: pts,
-          reason: outcome === 'win'
-            ? t.pointReason.win(match.round)
-            : outcome === 'tie'
-              ? t.pointReason.tie(match.round)
-              : t.pointReason.loss(match.round),
-          source_type: 'local_tournament',
-        });
-      }
-    }
-
-    const format = toMatchFormat(currentTournament.format);
-
-    if (winner === 'a') {
-      const aWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'a').length : 1;
-      const bWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'b').length : 0;
-      await awardPoints(aPlayers, getMatchPoints(format, aWins, bWins), 'win');
-      await awardPoints(bPlayers, getMatchPoints(format, bWins, aWins), 'loss');
-    } else if (winner === 'b') {
-      const aWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'a').length : 0;
-      const bWins = currentTournament.format === 'best-of-3' ? Object.values(duelResults).filter(v => v === 'b').length : 1;
-      await awardPoints(bPlayers, getMatchPoints(format, bWins, aWins), 'win');
-      await awardPoints(aPlayers, getMatchPoints(format, aWins, bWins), 'loss');
-    } else {
-      // tie in local tournaments: 0 points to both
-      await awardPoints(aPlayers, 0, 'tie');
-      await awardPoints(bPlayers, 0, 'tie');
-    }
-
+    const games = Object.entries(duelResults).map(([duelNum, winnerSide]) => ({
+      duel_number: Number(duelNum),
+      winner_side: winnerSide,
+    }));
+    await saveMatchResult(match.id, games);
     setRecordingMatch(null);
     setCorrectingMatchId(null);
     setDuelResults({});
@@ -388,16 +251,18 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
   async function deleteTournament() {
     if (!tournament) return;
     setDeleting(true);
-    await revertTournamentPoints(tournament.id);
-    await supabase.from('tournaments').delete().eq('id', tournament.id);
-    setDeleting(false);
-    setShowDeleteConfirm(false);
-    onBack();
+    try {
+      await removeTournament(tournament.id);
+      setShowDeleteConfirm(false);
+      onBack();
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function completeTournament() {
     if (!tournament) return;
-    await supabase.from('tournaments').update({ status: 'completed' }).eq('id', tournament.id);
+    await finishTournament(tournament.id);
     load();
   }
 
@@ -699,7 +564,6 @@ export default function TournamentDetail({ tournamentId, onBack, onNavigatePlaye
       {tab === 'bracket' && (
         <BracketView
           tournamentId={tournament.id}
-          format={tournament.format}
           canEdit={canEdit}
           participants={participants}
         />

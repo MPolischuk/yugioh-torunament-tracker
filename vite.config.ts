@@ -46,6 +46,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Revisión del service worker (fase 4). /api no entra en la precache.
+        cacheId: 'ygo-v2',
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

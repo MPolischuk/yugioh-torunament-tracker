@@ -56,8 +56,12 @@ test('las lecturas vacías responden listas y el detalle inexistente responde 40
       assert.deepEqual(await missing.json(), { error: 'No encontrado' });
     }
 
-    const write = await app.request('/api/players', { method: 'POST', body: '{}' });
-    assert.equal(write.status, 404);
+    const write = await app.request('/api/players', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(write.status, 401);
   });
 });
 

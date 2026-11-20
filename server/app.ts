@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type Database from 'better-sqlite3';
 import {
+  SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
   authenticateAdmin,
   destroySession,
@@ -14,8 +15,7 @@ import {
   type AdminSession,
 } from './auth.ts';
 import { registerReads } from './reads.ts';
-
-const SESSION_COOKIE = 'session';
+import { registerWrites } from './writes.ts';
 const INVALID_LOGIN = 'Email o contraseña incorrectos';
 
 const MIME: Record<string, string> = {
@@ -162,6 +162,7 @@ export function createApp(db: Database.Database, options: AppOptions): Hono {
   });
 
   registerReads(app, db);
+  registerWrites(app, db, { sessionSecret: options.sessionSecret, secureCookie: secure });
 
   app.all('/api/*', (c) => json(c, { error: 'No encontrado' }, 404));
 

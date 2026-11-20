@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Users, Plus, Search, Star, CreditCard as Edit2, Trash2, X, Check } from 'lucide-react';
-import { getPlayers, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { createPlayer, deletePlayer, getPlayers } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player } from '../lib/database.types';
 import { t } from '../lib/i18n';
@@ -11,8 +10,7 @@ interface PlayersProps {
 }
 
 export default function Players({ onNavigate }: PlayersProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [players, setPlayers] = useState<Player[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -38,15 +36,18 @@ export default function Players({ onNavigate }: PlayersProps) {
   async function handleCreate() {
     if (!form.name.trim()) return;
     setSaving(true);
-    await supabase.from('players').insert({ name: form.name.trim(), photo_url: form.photo_url.trim() });
-    setForm({ name: '', photo_url: '' });
-    setShowForm(false);
-    setSaving(false);
-    load();
+    try {
+      await createPlayer({ name: form.name.trim(), photo_url: form.photo_url.trim() });
+      setForm({ name: '', photo_url: '' });
+      setShowForm(false);
+      await load();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete(id: string) {
-    await supabase.from('players').delete().eq('id', id);
+    await deletePlayer(id);
     setDeleteConfirm(null);
     load();
   }

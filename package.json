@@ -14,11 +14,10 @@
         "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
         "db:migrate": "node --experimental-strip-types server/migrate.ts",
         "db:seed": "node --experimental-strip-types server/seed.ts",
-        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts server/reads.test.ts"
+        "db:test": "node --experimental-strip-types --test server/schema.test.ts server/auth.test.ts server/reads.test.ts server/writes.test.ts"
     },
     "dependencies": {
         "@hono/node-server": "^2.1.11",
-        "@supabase/supabase-js": "^2.57.4",
         "bcryptjs": "^3.0.3",
         "better-sqlite3": "^13.2.0",
         "hono": "^4.13.19",

@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Users, Star, Plus, Trash2, X, Check, CreditCard as Edit2, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
-import { getPlayer, writesEnabled } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import {
+  adjustPlayerPoints,
+  createDeck as saveDeck,
+  deleteDeck as removeDeck,
+  getPlayer,
+  updateDeckCards,
+  updatePlayer,
+} from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { Player, Deck, CardEntry, TournamentParticipant, Tournament, PointTransaction } from '../lib/database.types';
 import { formatEventDate } from '../lib/dates';
@@ -15,8 +21,7 @@ interface PlayerProfileProps {
 type CardType = 'main' | 'extra' | 'side';
 
 export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) {
-  const { canEdit: isAdmin } = useAuth();
-  const canEdit = isAdmin && writesEnabled;
+  const { canEdit } = useAuth();
   const [player, setPlayer] = useState<Player | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [history, setHistory] = useState<(TournamentParticipant & { tournament: Tournament })[]>([]);
@@ -59,33 +64,34 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
 
   async function saveName() {
     if (!editName.trim() || !player) return;
-    await supabase.from('players').update({ name: editName.trim() }).eq('id', player.id);
+    await updatePlayer(player.id, { name: editName.trim() });
     setEditingName(false);
     load();
   }
 
   async function savePhoto() {
     if (!player) return;
-    await supabase.from('players').update({ photo_url: editPhoto.trim() }).eq('id', player.id);
+    await updatePlayer(player.id, { photo_url: editPhoto.trim() });
     setEditingPhoto(false);
     load();
   }
 
   async function createDeck() {
     if (!deckForm.name.trim() || !player) return;
-    await supabase.from('decks').insert({ player_id: player.id, name: deckForm.name.trim(), archetype: deckForm.archetype.trim(), card_list: [] });
+    await saveDeck(player.id, { name: deckForm.name.trim(), archetype: deckForm.archetype.trim(), card_list: [] });
     setDeckForm({ name: '', archetype: '' });
     setShowDeckForm(false);
     load();
   }
 
   async function deleteDeck(deckId: string) {
-    await supabase.from('decks').delete().eq('id', deckId);
+    if (!player) return;
+    await removeDeck(player.id, deckId);
     load();
   }
 
   async function addCard(deckId: string) {
-    if (!cardForm.name.trim()) return;
+    if (!cardForm.name.trim() || !player) return;
     const deck = decks.find(d => d.id === deckId);
     if (!deck) return;
     const existing = deck.card_list as CardEntry[];
@@ -96,17 +102,18 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
     } else {
       updated = [...existing, { name: cardForm.name.trim(), quantity: parseInt(cardForm.quantity) || 1, type: cardForm.type }];
     }
-    await supabase.from('decks').update({ card_list: updated }).eq('id', deckId);
+    await updateDeckCards(player.id, deckId, updated);
     setCardForm({ name: '', quantity: '1', type: 'main' });
     setAddingCardTo(null);
     load();
   }
 
   async function removeCard(deckId: string, cardName: string, cardType: CardType) {
+    if (!player) return;
     const deck = decks.find(d => d.id === deckId);
     if (!deck) return;
     const updated = (deck.card_list as CardEntry[]).filter(c => !(c.name === cardName && c.type === cardType));
-    await supabase.from('decks').update({ card_list: updated }).eq('id', deckId);
+    await updateDeckCards(player.id, deckId, updated);
     load();
   }
 
@@ -115,16 +122,17 @@ export default function PlayerProfile({ playerId, onBack }: PlayerProfileProps) 
     const pts = parseInt(manualPoints);
     if (isNaN(pts) || pts === 0) return;
     setSavingPoints(true);
-    await supabase.from('point_transactions').insert({
-      player_id: player.id,
-      points: pts,
-      reason: manualReason || (pts > 0 ? t.players.manualBonus : t.players.manualDeduction),
-    });
-    await supabase.from('players').update({ total_points: Math.max(0, player.total_points + pts) }).eq('id', player.id);
-    setManualPoints('');
-    setManualReason('');
-    setSavingPoints(false);
-    load();
+    try {
+      await adjustPlayerPoints(player.id, {
+        points: pts,
+        reason: manualReason || (pts > 0 ? t.players.manualBonus : t.players.manualDeduction),
+      });
+      setManualPoints('');
+      setManualReason('');
+      await load();
+    } finally {
+      setSavingPoints(false);
+    }
   }
 
   if (loading) return (
