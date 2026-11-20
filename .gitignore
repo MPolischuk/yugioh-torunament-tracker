@@ -23,3 +23,7 @@ dist-ssr
 .env
 /.vs
 /dev-dist
+
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
