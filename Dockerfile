@@ -3,11 +3,15 @@
 
 FROM node:22-alpine AS build
 
+# Coolify también inyecta NODE_ENV=production en el build. Esta etapa tiene que
+# ver las devDependencies: ahí están Vite y el typecheck.
+ENV NODE_ENV=development
+
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=dev
 
 COPY . .
 RUN npm run build
