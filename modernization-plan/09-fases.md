@@ -78,6 +78,8 @@ Salida: contra el export del día, el verificador imprime todos los controles en
 
 ## Fase 6. Imagen y Coolify de prueba
 
+Estado: completada el 27 de noviembre de 2026.
+
 Documento: [07-despliegue-coolify.md](07-despliegue-coolify.md).
 
 - Dockerfile de dos stages.
