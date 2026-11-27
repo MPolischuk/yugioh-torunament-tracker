@@ -20,7 +20,8 @@ RUN npm prune --omit=dev
 
 FROM node:22-alpine AS runtime
 
-RUN apk add --no-cache sqlite
+# Coolify revisa el healthcheck con curl. wget de busybox prueba localhost en IPv6 y el server escucha en IPv4.
+RUN apk add --no-cache sqlite curl
 WORKDIR /app
 
 ENV NODE_ENV=production
